@@ -1,0 +1,3205 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ thống Phân công Coi thi THCS - Trường TH&THCS Chư Đăng Ya (Trần Trọng Nghĩa - Ver 1)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Be Vietnam Pro -->
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- ExcelJS để xuất/đọc Excel có kẻ khung, dãn dòng, căn lề & dàn trang -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <!-- Mammoth.js để đọc trực tiếp file Word (.docx) bảng phân công chuyên môn -->
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <!-- docx.js để xuất file Word mẫu (.docx) chuẩn cấu trúc trường -->
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
+      background-color: #f4f7fa;
+      color: #1e293b;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.25s ease-in-out;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 10mm 8mm 10mm 8mm;
+    }
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        box-sizing: border-box;
+      }
+      html, body {
+        width: 100% !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-family: "Times New Roman", Times, serif !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print, header, main, footer, #toast-container, #custom-modal {
+        display: none !important;
+      }
+      #excel-pdf-print-view {
+        display: block !important;
+        width: 100% !important;
+        background: #ffffff !important;
+      }
+      .pdf-sheet-section {
+        width: 100% !important;
+        page-break-inside: auto;
+      }
+      .pdf-page-break {
+        page-break-before: always;
+        break-before: page;
+      }
+      .pdf-table {
+        border-collapse: collapse !important;
+        width: 100% !important;
+        font-family: "Times New Roman", Times, serif !important;
+        table-layout: fixed;
+      }
+      .pdf-table thead {
+        display: table-header-group;
+      }
+      .pdf-table tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .pdf-table th, .pdf-table td {
+        border: 1px solid #334155 !important;
+        vertical-align: middle !important;
+        overflow-wrap: break-word;
+        word-wrap: break-word;
+      }
+    }
+    #excel-pdf-print-view {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md no-print"></div>
+
+  <!-- MODAL XÁC NHẬN / CHỈNH SỬA -->
+  <div id="custom-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div id="modal-dialog-box" class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden border border-slate-200 transition-all">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-bold text-slate-800">Thông báo</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 text-sm text-slate-600 space-y-4 max-h-[78vh] overflow-y-auto"></div>
+      <div id="modal-footer" class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- HEADER CHÍNH -->
+  <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="bg-white/15 p-2.5 rounded-xl backdrop-blur-sm border border-white/20 shrink-0">
+            <i data-lucide="shield-check" class="w-7 h-7 text-amber-300"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider bg-amber-400/20 text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-300/30">
+                UBND Xã Biển Hồ • Trường TH&THCS Chư Đăng Ya
+              </span>
+              <span class="text-xs text-blue-200">Năm học 2026 – 2027</span>
+              <span class="text-[11px] font-medium bg-white/10 text-blue-100 px-2 py-0.5 rounded-full border border-white/20">
+                Tác giả: Trần Trọng Nghĩa - Ver 1
+              </span>
+            </div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight mt-1">
+              HỆ THỐNG QUẢN LÝ & PHÂN CÔNG COI THI CẤP THCS
+            </h1>
+            <p class="text-xs text-blue-200 mt-0.5">
+              Ưu tiên đủ 2 GT/phòng • Không coi 2 cụm trong 1 buổi • Tự động tô sáng mỗi giáo viên một màu
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="save-status-badge" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-300"></i>
+            <span id="save-status-text">Đã lưu tự động</span>
+          </div>
+
+          <button onclick="manualSaveData()" id="header-save-btn" class="px-4 py-2 text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl shadow-lg shadow-emerald-950/25 transition flex items-center gap-1.5">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Lưu dữ liệu</span>
+          </button>
+
+          <button onclick="exportBackupJSON()" class="px-3 py-2 text-xs font-medium bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 transition flex items-center gap-1.5" title="Tải file sao lưu dữ liệu (.JSON) về máy">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Tải bản sao lưu (.JSON)</span>
+          </button>
+          <button onclick="triggerImportJSON()" class="px-3 py-2 text-xs font-medium bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 transition flex items-center gap-1.5" title="Nạp dữ liệu từ file sao lưu (.JSON)">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Nạp file sao lưu</span>
+          </button>
+          <input type="file" id="import-json-input" accept=".json,application/json" onchange="handleImportJSON(event)" class="hidden" />
+
+          <button onclick="resetDefaultData()" class="px-3 py-2 text-xs font-medium bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 transition flex items-center gap-1.5" title="Khôi phục toàn bộ dữ liệu gốc của trường">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Khôi phục mặc định</span>
+          </button>
+          <button onclick="deleteAllData()" class="px-3 py-2 text-xs font-semibold bg-rose-600/90 hover:bg-rose-500 text-white rounded-xl border border-rose-300/40 transition flex items-center gap-1.5" title="Xóa sạch toàn bộ dữ liệu giáo viên, ca thi và lịch phân công">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Xóa dữ liệu toàn bộ</span>
+          </button>
+          <button onclick="runAutoSchedule()" class="px-4 py-2 text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl shadow-lg shadow-amber-950/20 transition flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>PHÂN CÔNG TỰ ĐỘNG</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <nav class="flex gap-1.5 mt-5 border-t border-white/15 pt-3 overflow-x-auto">
+        <button onclick="switchTab('tab-input')" id="btn-tab-input" class="tab-btn active px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap bg-white text-blue-900 shadow-sm">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>1. Phân tích Cơ cấu & Dữ liệu Đầu vào</span>
+        </button>
+        <button onclick="switchTab('tab-schedule')" id="btn-tab-schedule" class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap text-blue-100 hover:bg-white/10">
+          <i data-lucide="calendar-check" class="w-4 h-4"></i>
+          <span>2. Bảng Phân công Coi thi (2 Cụm)</span>
+          <span id="badge-conflict" class="hidden px-2 py-0.5 text-[11px] bg-red-500 text-white rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('tab-stats')" id="btn-tab-stats" class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap text-blue-100 hover:bg-white/10">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>3. Thống kê Công bằng & Xuất Excel/In</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- TAB 1 -->
+    <section id="tab-input" class="tab-content active space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-24 h-24 bg-blue-50 rounded-bl-full -z-0"></div>
+          <div class="relative z-10">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 text-xs font-bold bg-blue-100 text-blue-800 rounded-lg">CỤM 1 (04 PHÒNG THI)</span>
+              <span class="text-xs font-semibold text-slate-500">Tối thiểu: 8 GT phòng</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 mt-3">Lớp: 6C, 7B, 8B, 9B</h3>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Mỗi khối 01 lớp. Ưu tiên bố trí đủ <strong>08 giám thị</strong> trong 4 phòng thi trước; <strong>GTHL</strong> chỉ xếp khi còn dư nhân sự.
+            </p>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-500">Nhân sự khả dụng Cụm 1:</span>
+              <span id="stat-cum1-gv" class="font-bold text-blue-700 text-sm">0 GV</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-24 h-24 bg-indigo-50 rounded-bl-full -z-0"></div>
+          <div class="relative z-10">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 text-xs font-bold bg-indigo-100 text-indigo-800 rounded-lg">CỤM 2 (05 PHÒNG THI)</span>
+              <span class="text-xs font-semibold text-slate-500">Tối thiểu: 10 GT phòng</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 mt-3">Lớp: 6A, 6B, 7A, 8A, 9A</h3>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Khối 6 (2 lớp), Khối 7, 8, 9 (mỗi khối 1 lớp). Ưu tiên đủ <strong>10 giám thị</strong> phòng thi; tự gợi ý điều động chéo cụm nếu thiếu.
+            </p>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-500">Nhân sự khả dụng Cụm 2:</span>
+              <span id="stat-cum2-gv" class="font-bold text-indigo-700 text-sm">0 GV</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-5 border border-amber-200/80 shadow-sm">
+          <div class="flex items-center gap-2 text-amber-800 font-bold text-sm">
+            <i data-lucide="lightbulb" class="w-4 h-4 text-amber-600"></i>
+            <span>Nguyên tắc Điều hành Mới</span>
+          </div>
+          <ul class="mt-2.5 space-y-1.5 text-xs text-slate-700 leading-relaxed">
+            <li>• <strong>Tên rút gọn thông minh:</strong> Bật/tắt hiển thị rút gọn (VD: <em>Ng.T.T.Hằng</em>) và tự động gắn hậu tố <em>A, B, C...</em> nếu trùng Họ tên.</li>
+            <li>• <strong>Nhập nhanh từ Word/Excel:</strong> Hỗ trợ tải lên tệp <em>Bảng phân công chuyên môn (.docx)</em> của trường để tự động bóc tách GV, lớp CN và môn dạy.</li>
+            <li>• <strong>Không coi 2 cụm / buổi:</strong> Đã phân công ở Cụm 1 trong buổi Sáng/Chiều thì không xếp sang Cụm 2 cùng buổi đó.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-blue-600"></i>
+              <span>Cấu hình Lịch thi & Ca thi Tập trung</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Thiết lập các buổi thi, môn thi, khối thi, thời lượng và thời gian nghỉ giữa các ca tùy ý.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="recalculateAllExamTimes(true)" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Tính lại giờ tự động</span>
+            </button>
+            <button onclick="openAddExamModal()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Thêm ca thi</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="px-6 py-3 bg-blue-50/70 border-b border-blue-100 flex flex-wrap items-center justify-between gap-3 text-xs text-blue-900">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span class="font-bold flex items-center gap-1 text-blue-800">
+              <i data-lucide="timer" class="w-3.5 h-3.5 text-blue-600"></i>
+              Quy tắc tính giờ tự động:
+            </span>
+            <span>• <strong>Buổi Sáng:</strong> Ca 1 bắt đầu <span class="px-1.5 py-0.5 bg-white rounded border border-blue-200 font-bold">07:30</span></span>
+            <span>• <strong>Buổi Chiều:</strong> Ca 1 bắt đầu <span class="px-1.5 py-0.5 bg-white rounded border border-blue-200 font-bold">13:30</span></span>
+            <label class="inline-flex items-center gap-1.5 bg-amber-100/90 text-amber-950 px-2.5 py-1 rounded-lg border border-amber-300 font-bold">
+              <span>Nghỉ giữa các ca:</span>
+              <input type="number" id="break-minutes-input" min="0" max="240" step="1" value="15"
+                onchange="updateBreakMinutes(this.value)"
+                class="w-16 px-1.5 py-0.5 text-center text-xs bg-white text-slate-900 border border-amber-400 rounded font-bold focus:outline-none focus:ring-1 focus:ring-amber-600">
+              <span>phút</span>
+            </label>
+          </div>
+          <span class="text-[11px] text-blue-700 italic">Tự động cập nhật nối tiếp khi sửa Nghỉ / Ca / Buổi / Thời lượng</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100/80 text-slate-600 uppercase text-[11px] font-bold border-b border-slate-200">
+                <th class="py-3 px-4">STT</th>
+                <th class="py-3 px-4">Ngày thi</th>
+                <th class="py-3 px-4">Buổi / Ca</th>
+                <th class="py-3 px-4">Môn thi</th>
+                <th class="py-3 px-4">Khối thi áp dụng</th>
+                <th class="py-3 px-4 text-center">Thời lượng (phút)</th>
+                <th class="py-3 px-4 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="exam-schedule-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BẢNG DANH SÁCH NHÂN SỰ & RÀNG BUỘC GIẢNG DẠY -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>
+              <span>Danh sách Nhân sự & Ràng buộc Giảng dạy (<span id="teacher-total-count">23</span> Giáo viên)</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Cho phép sửa trực tiếp <strong>Họ tên, Chuyên môn/Tổ, Lớp CN, Môn & Lớp đang dạy</strong> hoặc nhập hàng loạt từ tệp Word/Excel phân công chuyên môn.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-950 cursor-pointer hover:bg-amber-100/70 transition" title="Hiển thị tên rút gọn (VD: Ng.T.T.Hằng) và tự gắn A, B, C... nếu trùng Họ tên">
+              <input type="checkbox" id="toggle-short-names-input" onchange="toggleShortNames(this.checked)" class="rounded text-amber-600 focus:ring-amber-500">
+              <span>Tên rút gọn</span>
+            </label>
+
+            <input type="text" id="search-teacher-input" onkeyup="renderTeachersTable()" placeholder="Tìm tên giáo viên, môn, lớp..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 w-44 sm:w-52 bg-white">
+            
+            <button onclick="openDownloadTemplateModal()" class="px-3 py-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm" title="Tải về file mẫu nhập liệu (.docx hoặc .xlsx)">
+              <i data-lucide="file-down" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span>Tải mẫu nhập liệu</span>
+            </button>
+
+            <button onclick="triggerImportTeachersFile()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm" title="Tải lên tệp Bảng phân công chuyên môn (.docx hoặc .xlsx)">
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              <span>Nhập từ tệp (.docx / .xlsx)</span>
+            </button>
+            <input type="file" id="import-teachers-file-input" accept=".docx,.xlsx,.xls" onchange="handleImportTeachersFile(event)" class="hidden" />
+
+            <button onclick="openAddTeacherModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>Thêm GV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="px-6 py-2.5 bg-indigo-50/70 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-indigo-900">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span class="font-bold flex items-center gap-1 text-indigo-800">
+              <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+              Hướng dẫn chỉnh sửa nhanh:
+            </span>
+            <span>• Nhấp trực tiếp vào ô <strong>Họ tên</strong> hoặc <strong>Chuyên môn / Tổ</strong> để sửa chữ.</span>
+            <span>• Chọn nhanh <strong>Lớp CN</strong> từ danh sách thả xuống.</span>
+            <span>• Bấm <strong>×</strong> trên thẻ môn để xóa hoặc bấm <strong>+ Thêm môn/lớp</strong> (hay biểu tượng bút <i data-lucide="file-edit" class="w-3 h-3 inline"></i>) để cập nhật môn dạy.</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100/80 text-slate-600 uppercase text-[11px] font-bold border-b border-slate-200">
+                <th class="py-3 px-2.5 text-center w-10">TT</th>
+                <th class="py-3 px-3 min-w-[205px]">Họ và tên Giáo viên</th>
+                <th class="py-3 px-3 min-w-[175px]">Chuyên môn / Tổ</th>
+                <th class="py-3 px-2.5 w-28">Lớp CN</th>
+                <th class="py-3 px-3 min-w-[280px]">Môn & Lớp đang dạy (Cấm coi trùng)</th>
+                <th class="py-3 px-3 w-40">Phạm vi Cụm coi thi</th>
+                <th class="py-3 px-2.5 text-right w-24">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="teachers-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs text-slate-500">Mọi chỉnh sửa trên bảng được tự động lưu tạm vào trình duyệt. Nhấn <strong>Lưu dữ liệu cấu hình</strong> để chốt mốc lưu trữ chính thức.</span>
+          <button onclick="manualSaveData()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Lưu dữ liệu cấu hình</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2 -->
+    <section id="tab-schedule" class="tab-content space-y-6">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Cấu hình Quy tắc Phân công Tự động</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Ưu tiên phủ kín 100% GT1 & GT2 trong phòng thi, cấm coi 2 cụm trong cùng 1 buổi và tô màu riêng từng giáo viên.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-950">
+              <span>Nghỉ giữa ca:</span>
+              <input type="number" id="break-minutes-schedule-input" min="0" max="240" step="1" value="15"
+                onchange="updateBreakMinutes(this.value)"
+                class="w-14 px-1.5 py-0.5 text-center bg-white border border-amber-300 rounded font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500">
+              <span>p</span>
+            </label>
+            <button onclick="runAutoSchedule()" class="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md transition flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4"></i>
+              <span>TỰ ĐỘNG PHÂN CÔNG TỐI ƯU</span>
+            </button>
+            <button onclick="clearSchedule()" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
+              Xóa trắng lịch
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-4">
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:bg-blue-50/40">
+            <input type="checkbox" id="rule-no-subject" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+            <span class="text-xs">
+              <strong class="block text-slate-800">Không coi môn mình dạy</strong>
+              <span class="text-slate-500">Cấm coi lớp dạy môn thi đó</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:bg-blue-50/40">
+            <input type="checkbox" id="rule-no-homeroom" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+            <span class="text-xs">
+              <strong class="block text-slate-800">Không coi lớp chủ nhiệm</strong>
+              <span class="text-slate-500">GVCN không vào phòng mình</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:bg-blue-50/40">
+            <input type="checkbox" id="rule-no-repeat-room" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+            <span class="text-xs">
+              <strong class="block text-slate-800">Không trùng lớp trong ngày</strong>
+              <span class="text-slate-500">1 ngày không coi 1 lớp >1 lần</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 cursor-pointer hover:bg-rose-100/60">
+            <input type="checkbox" id="rule-single-cluster-session" checked onchange="renderScheduleTables()" class="mt-0.5 rounded text-rose-600 focus:ring-rose-500">
+            <span class="text-xs">
+              <strong class="block text-rose-900">Không coi 2 cụm / buổi</strong>
+              <span class="text-rose-700">Đã coi Cụm 1 thì không coi Cụm 2</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:bg-blue-50/40">
+            <input type="checkbox" id="rule-cluster-strict" checked class="mt-0.5 rounded text-blue-600 focus:ring-blue-500">
+            <span class="text-xs">
+              <strong class="block text-slate-800">Đúng cụm phân công</strong>
+              <span class="text-slate-500">Tôn trọng Cụm 1 / Cụm 2</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer hover:bg-emerald-100/60">
+            <input type="checkbox" id="rule-skip-gthl" checked onchange="renderScheduleTables()" class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500">
+            <span class="text-xs">
+              <strong class="block text-emerald-900">Bỏ GTHL khi thiếu người</strong>
+              <span class="text-emerald-700">Ưu tiên đủ 2 GT/phòng thi</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-600">Lọc xem:</span>
+            <select id="filter-day" onchange="renderScheduleTables()" class="px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white font-medium">
+              <option value="ALL">Tất cả các ngày thi</option>
+            </select>
+            <select id="filter-cluster" onchange="renderScheduleTables()" class="px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white font-medium">
+              <option value="ALL">Cả 2 Cụm (Cụm 1 & Cụm 2)</option>
+              <option value="C1">Chỉ xem Cụm 1 (6C, 7B, 8B, 9B)</option>
+              <option value="C2">Chỉ xem Cụm 2 (6A, 6B, 7A, 8A, 9A)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-950 cursor-pointer hover:bg-amber-100/70 transition" title="Hiển thị tên rút gọn (VD: Ng.T.T.Hằng) và tự gắn A, B, C... nếu trùng Họ tên">
+              <input type="checkbox" id="toggle-short-names-schedule" onchange="toggleShortNames(this.checked)" class="rounded text-amber-600 focus:ring-amber-500">
+              <i data-lucide="type" class="w-3.5 h-3.5 text-amber-700"></i>
+              <span>Tên rút gọn</span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-900 cursor-pointer hover:bg-indigo-100/70 transition">
+              <input type="checkbox" id="toggle-auto-color-teachers" checked onchange="toggleAutoColorTeachers(this.checked)" class="rounded text-indigo-600 focus:ring-indigo-500">
+              <i data-lucide="palette" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>Tô màu từng GV</span>
+            </label>
+
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-600">Soi lịch 1 GV:</span>
+              <select id="highlight-teacher" onchange="renderScheduleTables()" class="px-3 py-1.5 text-xs border border-amber-300 bg-amber-50/60 text-slate-800 rounded-xl font-semibold">
+                <option value="">-- Tất cả (Mỗi GV 1 màu) --</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="schedule-alerts" class="space-y-3 no-print"></div>
+
+      <div id="printable-schedule-area" class="space-y-8 print-container">
+        <div id="section-cluster-1" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 bg-gradient-to-r from-blue-50 to-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="px-2.5 py-0.5 text-[11px] font-bold bg-blue-600 text-white rounded-md uppercase">Điểm thi Cụm 1</span>
+              <h3 class="text-base font-bold text-slate-800 mt-1">
+                PHÂN CÔNG COI THI CỤM 1 — GỒM 04 PHÒNG THI (Lớp: 6C, 7B, 8B, 9B)
+              </h3>
+            </div>
+            <div class="text-xs text-slate-600 font-medium">
+              Ưu tiên: <strong>08 Giám thị</strong> (4 phòng) • GTHL: <strong>Tùy chọn khi dư người</strong>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[135px]">Ngày tháng năm<br>kiểm tra</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[95px]">Buổi<br>kiểm tra</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[115px]">
+                    <div class="flex items-center justify-between gap-1">
+                      <span>Ca</span>
+                      <button onclick="quickAddExamShift()" class="w-5 h-5 rounded bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-sm no-print">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[165px]">
+                    <div class="flex items-center justify-between gap-1">
+                      <span>Môn kiểm tra</span>
+                      <button onclick="openAddSubjectModal()" class="w-5 h-5 rounded bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-sm no-print">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </th>
+                  <th class="py-3 px-2 border-r border-slate-200 w-24 text-center">Thời lượng<br>(phút)</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[110px] text-center">Thời gian<br>bắt đầu</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[110px] text-center">Thời gian<br>kết thúc</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[165px]">Phòng 01 (Lớp 6C)<br><span id="hdr-gvcn-6C" class="font-normal text-[11px] text-slate-500">GVCN: Hoàng T. Mai Phương</span></th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[165px]">Phòng 02 (Lớp 7B)<br><span id="hdr-gvcn-7B" class="font-normal text-[11px] text-slate-500">GVCN: Nguyễn T. Minh Yến</span></th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[165px]">Phòng 03 (Lớp 8B)<br><span id="hdr-gvcn-8B" class="font-normal text-[11px] text-slate-500">GVCN: Nguyễn Thị Hải Lý</span></th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[165px]">Phòng 04 (Lớp 9B)<br><span id="hdr-gvcn-9B" class="font-normal text-[11px] text-slate-500">GVCN: Mai Thị Hương</span></th>
+                  <th class="py-3 px-2.5 bg-amber-50/70 min-w-[175px]">Giám thị Hành lang<br><span class="font-normal text-[11px] text-slate-500">Tự bỏ nếu thiếu GT phòng</span></th>
+                </tr>
+              </thead>
+              <tbody id="tbody-cluster-1" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="section-cluster-2" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden page-break">
+          <div class="px-6 py-4 bg-gradient-to-r from-indigo-50 to-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="px-2.5 py-0.5 text-[11px] font-bold bg-indigo-600 text-white rounded-md uppercase">Điểm thi Cụm 2</span>
+              <h3 class="text-base font-bold text-slate-800 mt-1">
+                PHÂN CÔNG COI THI CỤM 2 — GỒM 05 PHÒNG THI (Lớp: 6A, 6B, 7A, 8A, 9A)
+              </h3>
+            </div>
+            <div class="text-xs text-slate-600 font-medium">
+              Ưu tiên: <strong>10 Giám thị</strong> (5 phòng) • GTHL: <strong>Tùy chọn khi dư người</strong>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[135px]">Ngày tháng năm<br>kiểm tra</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[95px]">Buổi<br>kiểm tra</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[115px]">
+                    <div class="flex items-center justify-between gap-1">
+                      <span>Ca</span>
+                      <button onclick="quickAddExamShift()" class="w-5 h-5 rounded bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-sm no-print">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[165px]">
+                    <div class="flex items-center justify-between gap-1">
+                      <span>Môn kiểm tra</span>
+                      <button onclick="openAddSubjectModal()" class="w-5 h-5 rounded bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-sm no-print">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </th>
+                  <th class="py-3 px-2 border-r border-slate-200 w-24 text-center">Thời lượng<br>(phút)</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[110px] text-center">Thời gian<br>bắt đầu</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[110px] text-center">Thời gian<br>kết thúc</th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[160px]">Phòng 01 (6A)<br><span id="hdr-gvcn-6A" class="font-normal text-[11px] text-slate-500">CN: Đinh T. Thúy Nga</span></th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[160px]">Phòng 02 (6B)<br><span id="hdr-gvcn-6B" class="font-normal text-[11px] text-slate-500">CN: Phan Anh Bằng</span></th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[160px]">Phòng 03 (7A)<br><span id="hdr-gvcn-7A" class="font-normal text-[11px] text-slate-500">CN: Nguyễn T. Thanh Hà</span></th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[160px]">Phòng 04 (8A)<br><span id="hdr-gvcn-8A" class="font-normal text-[11px] text-slate-500">CN: Trần Thị Hạnh</span></th>
+                  <th class="py-3 px-2.5 border-r border-slate-200 min-w-[160px]">Phòng 05 (9A)<br><span id="hdr-gvcn-9A" class="font-normal text-[11px] text-slate-500">CN: Đặng T. Hồng Thủy</span></th>
+                  <th class="py-3 px-2.5 bg-amber-50/70 min-w-[175px]">Giám thị HL<br><span class="font-normal text-[11px] text-slate-500">Tự bỏ nếu thiếu GT phòng</span></th>
+                </tr>
+              </thead>
+              <tbody id="tbody-cluster-2" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3 -->
+    <section id="tab-stats" class="tab-content space-y-6">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Báo cáo Cân bằng Định mức & Xuất Hồ sơ Thi</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Xuất Excel tự động dàn trang A4 ngang, font chữ Tiếng Việt, căn lề trên/dưới, kẻ khung, trang trí & chân ký Hiệu trưởng.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-950 cursor-pointer hover:bg-amber-100/70 transition" title="Hiển thị tên rút gọn (VD: Ng.T.T.Hằng) và tự gắn A, B, C... nếu trùng Họ tên">
+            <input type="checkbox" id="toggle-short-names-stats" onchange="toggleShortNames(this.checked)" class="rounded text-amber-600 focus:ring-amber-500">
+            <i data-lucide="type" class="w-3.5 h-3.5 text-amber-700"></i>
+            <span>Tên rút gọn</span>
+          </label>
+          <button onclick="exportToExcel()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-2">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Xuất File Excel (.xlsx)</span>
+          </button>
+          <button onclick="printSchedule()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-2">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>In Lịch Coi Thi (PDF)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <span class="text-xs text-slate-500 font-medium">Tổng số lượt giám thị đã xếp</span>
+          <div id="kpi-total-slots" class="text-2xl font-bold text-slate-800 mt-1">0</div>
+          <span class="text-[11px] text-slate-400">Ưu tiên GT1, GT2 phòng thi</span>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <span class="text-xs text-slate-500 font-medium">Thời gian coi trung bình / GV</span>
+          <div id="kpi-avg-mins" class="text-2xl font-bold text-blue-600 mt-1">0 phút</div>
+          <span id="kpi-avg-ca" class="text-[11px] text-slate-500">~ 0 ca / giáo viên</span>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <span class="text-xs text-slate-500 font-medium">Biên độ giờ coi (Min – Max)</span>
+          <div id="kpi-minmax-mins" class="text-2xl font-bold text-indigo-600 mt-1">0 – 0p</div>
+          <span class="text-[11px] text-slate-500">Tính trên nhóm GV tham gia coi</span>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <span class="text-xs text-slate-500 font-medium">Trạng thái Phòng thi & Quy chế</span>
+          <div id="kpi-status" class="text-lg font-bold text-emerald-600 mt-1.5 flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            <span>Hợp lệ 100%</span>
+          </div>
+          <span class="text-[11px] text-slate-500">Đủ 2 GT/phòng, không trùng lịch</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold text-slate-800">Biểu đồ So sánh Tổng Thời gian Coi thi (Phút) giữa các Giáo viên</h3>
+          <p class="text-xs text-slate-500">Mỗi thanh hiển thị màu sắc riêng tương ứng với từng giáo viên trên bảng phân công</p>
+        </div>
+        <div id="fairness-chart" class="space-y-2.5 max-h-96 overflow-y-auto pr-2"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200">
+          <h3 class="text-base font-bold text-slate-800">Bảng Tổng hợp Định mức & Lịch trình Coi thi của Từng Giáo viên</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 uppercase text-[11px] font-bold border-b border-slate-200">
+                <th class="py-3 px-3 text-center">TT</th>
+                <th class="py-3 px-3">Họ và tên Giáo viên</th>
+                <th class="py-3 px-3">Phạm vi Cụm</th>
+                <th class="py-3 px-3 text-center">Số ca coi<br>(Trong phòng)</th>
+                <th class="py-3 px-3 text-center">Số ca<br>(Hành lang)</th>
+                <th class="py-3 px-3 text-center">Tổng số ca</th>
+                <th class="py-3 px-3 text-center">Tổng thời gian<br>(Phút / Giờ)</th>
+                <th class="py-3 px-3">Chi tiết các ca & phòng được phân công</th>
+              </tr>
+            </thead>
+            <tbody id="stats-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- VÙNG HIỂN THỊ CHUẨN EXCEL KHI IN / XUẤT PDF -->
+  <div id="excel-pdf-print-view"></div>
+
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-1.5">
+      <span>Hệ thống Hỗ trợ Điều hành Chuyên môn • Trường TH&THCS Chư Đăng Ya (Xã Biển Hồ) • Năm học 2026 – 2027</span>
+      <span class="font-semibold text-slate-600">Tác giả: Trần Trọng Nghĩa - Ver 1</span>
+    </div>
+  </footer>
+
+  <script>
+    const CLUSTERS = {
+      C1: { id: 'C1', name: 'Cụm 1', rooms: ['6C', '7B', '8B', '9B'] },
+      C2: { id: 'C2', name: 'Cụm 2', rooms: ['6A', '6B', '7A', '8A', '9A'] }
+    };
+
+    const ALL_CLASSES = ['6A', '6B', '6C', '7A', '7B', '8A', '8B', '9A', '9B'];
+
+    const DEFAULT_TEACHERS = [
+      { id: 'GV01', stt: 1, name: 'Nguyễn Chiến Thắng', dept: 'BGH (Ngữ văn)', homeroom: '', scope: 'GTHL_ONLY', teaches: [{ subject: 'GDCD', classes: ['6A', '6B'] }], note: 'Hiệu trưởng - Trưởng ban coi thi / Trực hành lang' },
+      { id: 'GV02', stt: 2, name: 'Lê Thị Kim Cúc', dept: 'Tổ Xã hội (Văn)', homeroom: '', scope: 'C2', teaches: [{ subject: 'Ngữ Văn', classes: ['6B', '8A'] }, { subject: 'GDCD', classes: ['7A', '8A', '9A', '9B'] }], note: 'Tổ trưởng XH - Chủ yếu Cụm 2' },
+      { id: 'GV03', stt: 3, name: 'Phan Anh Bằng', dept: 'Tổ Xã hội (Sử)', homeroom: '6B', scope: 'C2', teaches: [{ subject: 'LS&ĐL', classes: ['6A', '6B', '7A', '8A', '9A'] }], note: 'GVCN 6B - Chuyên dạy Cụm 2' },
+      { id: 'GV04', stt: 4, name: 'Lê Thị Hương', dept: 'Tổ Xã hội (Văn)', homeroom: '', scope: 'BOTH', teaches: [{ subject: 'Ngữ Văn', classes: ['7A'] }, { subject: 'HĐTN', classes: ['6C'] }], note: 'TPT Đội - Dạy cả 2 cụm' },
+      { id: 'GV05', stt: 5, name: 'Đặng T. Hồng Thuỷ', dept: 'Tổ Xã hội (Văn)', homeroom: '9A', scope: 'C2', teaches: [{ subject: 'Ngữ Văn', classes: ['6A', '9A'] }], note: 'GVCN 9A - Chuyên dạy Cụm 2' },
+      { id: 'GV06', stt: 6, name: 'Dương Thị Hường', dept: 'Tổ Xã hội (Văn)', homeroom: '', scope: 'C1', teaches: [{ subject: 'Ngữ Văn', classes: ['7B'] }], note: 'TPT Đội / Tư vấn TL - Cụm 1' },
+      { id: 'GV07', stt: 7, name: 'Nguyễn Thị Thu Hằng', dept: 'Tổ Xã hội (Văn)', homeroom: '', scope: 'C1', teaches: [{ subject: 'Ngữ Văn', classes: ['6C', '8B', '9B'] }, { subject: 'GDCD', classes: ['8B'] }], note: 'Tổ phó XH - Chuyên dạy Cụm 1' },
+      { id: 'GV08', stt: 8, name: 'Nguyễn Thị Hải Lý', dept: 'Tổ Xã hội (Văn)', homeroom: '8B', scope: 'C1', teaches: [{ subject: 'LS&ĐL', classes: ['6C', '7B', '8B', '9B'] }], note: 'GVCN 8B - Chuyên dạy Cụm 1' },
+      { id: 'GV09', stt: 9, name: 'Diệp Tú Nguyên', dept: 'Tổ Tự nhiên (Toán)', homeroom: '', scope: 'C2', teaches: [{ subject: 'Toán', classes: ['6A', '6B', '9A'] }, { subject: 'Tin học', classes: ['7A'] }], note: 'Tổ trưởng TN / CNTT - Cụm 2' },
+      { id: 'GV10', stt: 10, name: 'Đinh Thị Thúy Nga', dept: 'Tổ Tự nhiên (Hóa)', homeroom: '6A', scope: 'C2', teaches: [{ subject: 'KHTN', classes: ['6A', '6B', '7A', '8A', '9A'] }], note: 'GVCN 6A - Chuyên dạy Cụm 2' },
+      { id: 'GV11', stt: 11, name: 'Nguyễn Thị Thanh Hà', dept: 'Tổ Tự nhiên (Lý)', homeroom: '7A', scope: 'BOTH', teaches: [{ subject: 'KHTN', classes: ['6A', '6B', '7A', '8A', '9A'] }, { subject: 'Công nghệ', classes: ['6A', '6B', '6C'] }], note: 'GVCN 7A - Dạy cả 2 cụm' },
+      { id: 'GV12', stt: 12, name: 'Hoàng Văn Tùng', dept: 'Tổ Tự nhiên (Lý)', homeroom: '', scope: 'BOTH', teaches: [{ subject: 'KHTN', classes: ['6C', '7B', '8B', '9B'] }, { subject: 'Công nghệ', classes: ['7A', '7B', '8A', '8B', '9A', '9B'] }], note: 'Dạy cả 2 cụm' },
+      { id: 'GV13', stt: 13, name: 'Mai Thị Hương', dept: 'Tổ Tự nhiên (Sinh)', homeroom: '9B', scope: 'EXEMPT', teaches: [{ subject: 'KHTN', classes: ['6C', '7B', '8B', '9B'] }], note: 'Thư ký THCS / GVCN 9B (Mặc định trực Thư ký HĐ thi)' },
+      { id: 'GV14', stt: 14, name: 'Võ Văn Thắng', dept: 'Tổ Tự nhiên (Toán)', homeroom: '', scope: 'BOTH', teaches: [{ subject: 'Toán', classes: ['6C', '7A', '8A', '8B'] }, { subject: 'Tin học', classes: ['7B'] }], note: 'Phổ cập - Dạy cả 2 cụm' },
+      { id: 'GV15', stt: 15, name: 'Trần Trọng Nghĩa', dept: 'Tổ Tự nhiên (Toán)', homeroom: '', scope: 'BOTH', teaches: [{ subject: 'Toán', classes: ['7B', '9B'] }, { subject: 'Tin học', classes: ['6A', '6B', '6C', '8A', '8B', '9A', '9B'] }], note: 'Dạy cả 2 cụm' },
+      { id: 'GV16', stt: 16, name: 'Phạm Thị Hương', dept: 'Tổ Anh-Thể-Mỹ (Anh)', homeroom: '', scope: 'C1', teaches: [{ subject: 'Tiếng Anh', classes: ['6C', '8B'] }, { subject: 'GDCD', classes: ['7B'] }], note: 'Tổ trưởng ATM - Cụm 1' },
+      { id: 'GV17', stt: 17, name: 'Nguyễn Thị Minh Yến', dept: 'Tổ Anh-Thể-Mỹ (Anh)', homeroom: '7B', scope: 'C1', teaches: [{ subject: 'Tiếng Anh', classes: ['7B', '9B'] }], note: 'GVCN 7B - Cụm 1' },
+      { id: 'GV18', stt: 18, name: 'Trần Thị Hạnh', dept: 'Tổ Anh-Thể-Mỹ (Anh)', homeroom: '8A', scope: 'C2', teaches: [{ subject: 'Tiếng Anh', classes: ['6A', '6B', '7A', '8A', '9A'] }], note: 'GVCN 8A - Chuyên dạy Cụm 2' },
+      { id: 'GV19', stt: 19, name: 'Hoàng Thị Mai Phương', dept: 'Tổ Anh-Thể-Mỹ (MT)', homeroom: '6C', scope: 'C1', teaches: [{ subject: 'Mỹ thuật', classes: ['6A', '6B', '6C', '7A', '7B', '8A', '8B', '9A', '9B'] }, { subject: 'GDCD', classes: ['6C'] }], note: 'GVCN 6C - Cụm 1' },
+      { id: 'GV20', stt: 20, name: 'Hồ Thị Hà', dept: 'Tổ Anh-Thể-Mỹ (GDTC)', homeroom: '', scope: 'C1', teaches: [{ subject: 'GDTC', classes: ['6C', '7B', '8B', '9B'] }], note: 'Chuyên dạy Cụm 1' },
+      { id: 'GV21', stt: 21, name: 'Nguyễn Trọng Tài', dept: 'Tổ Anh-Thể-Mỹ (GDTC)', homeroom: '', scope: 'C2', teaches: [{ subject: 'GDTC', classes: ['6A', '6B', '7A', '8A', '9A'] }], note: 'Chuyên dạy Cụm 2' },
+      { id: 'GV22', stt: 22, name: 'Trần Thị Kim Chung', dept: 'GV Tiểu học (Âm nhạc)', homeroom: '', scope: 'C2', teaches: [{ subject: 'Âm nhạc', classes: ['6A', '6B', '7A', '8A', '9A'] }], note: 'GV Tiểu học dạy tăng cường Cụm 2' },
+      { id: 'GV23', stt: 23, name: 'Đặng Thị Thu Hiền', dept: 'GV Tiểu học (Âm nhạc)', homeroom: '', scope: 'C1', teaches: [{ subject: 'Âm nhạc', classes: ['6C', '7B', '8B', '9B'] }], note: 'GV Tiểu học dạy tăng cường Cụm 1' }
+    ];
+
+    const DEFAULT_SUBJECTS = ['Toán', 'Ngữ Văn', 'Tiếng Anh', 'KHTN', 'GDCD', 'LS&ĐL', 'Tin học', 'Công Nghệ'];
+
+    const DEFAULT_EXAMS = [
+      { id: 'EX1', date: '2026-12-28', session: 'Sáng', shift: 'Ca 1', subject: 'Ngữ Văn', grades: [6, 7], duration: 90, startTime: '07:30', endTime: '09:00', manualEnd: false },
+      { id: 'EX2', date: '2026-12-28', session: 'Sáng', shift: 'Ca 2', subject: 'Ngữ Văn', grades: [8, 9], duration: 90, startTime: '09:15', endTime: '10:45', manualEnd: false },
+      { id: 'EX3', date: '2026-12-28', session: 'Chiều', shift: 'Ca 1', subject: 'GDCD', grades: [6, 7, 8, 9], duration: 45, startTime: '13:30', endTime: '14:15', manualEnd: false },
+      { id: 'EX4', date: '2026-12-28', session: 'Chiều', shift: 'Ca 2', subject: 'Công nghệ', grades: [6, 7, 8, 9], duration: 45, startTime: '14:30', endTime: '15:15', manualEnd: false },
+      { id: 'EX5', date: '2026-12-29', session: 'Sáng', shift: 'Ca 1', subject: 'Toán', grades: [6, 7, 8, 9], duration: 90, startTime: '07:30', endTime: '09:00', manualEnd: false },
+      { id: 'EX6', date: '2026-12-29', session: 'Sáng', shift: 'Ca 2', subject: 'Tin học', grades: [6, 7, 8, 9], duration: 45, startTime: '09:15', endTime: '10:00', manualEnd: false },
+      { id: 'EX7', date: '2026-12-29', session: 'Chiều', shift: 'Ca 1', subject: 'KHTN', grades: [6, 7, 8, 9], duration: 90, startTime: '13:30', endTime: '15:00', manualEnd: false },
+      { id: 'EX8', date: '2026-12-30', session: 'Sáng', shift: 'Ca 1', subject: 'LS&ĐL', grades: [6, 7, 8, 9], duration: 90, startTime: '07:30', endTime: '09:00', manualEnd: false },
+      { id: 'EX9', date: '2026-12-30', session: 'Sáng', shift: 'Ca 2', subject: 'Tiếng Anh', grades: [6, 7, 8, 9], duration: 60, startTime: '09:15', endTime: '10:15', manualEnd: false }
+    ];
+
+    const DEFAULT_BREAK_MINUTES = 15;
+    const DEFAULT_MORNING_START = '07:30';
+    const DEFAULT_AFTERNOON_START = '13:30';
+
+    let teachers = [];
+    let subjectsList = [];
+    let exams = [];
+    let schedule = {};
+    let editingTimeFields = {};
+    let hasUnsavedChanges = false;
+    let lastSavedTimeStr = '';
+    let breakMinutes = DEFAULT_BREAK_MINUTES;
+    let autoColorTeachers = true;
+    let useShortNames = false;
+    let pendingImportedTeachers = [];
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== RÚT GỌN HỌ TÊN & PHÂN BIỆT TRÙNG HỌ TÊN ====================
+    function normalizeFullNameKey(name) {
+      return String(name || '')
+        .normalize('NFC')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
+    }
+
+    function formatShortNameBase(fullName) {
+      const cleaned = String(fullName || '')
+        .normalize('NFC')
+        .trim()
+        .replace(/\s+/g, ' ');
+      if (!cleaned) return '';
+      const parts = cleaned.split(' ');
+      if (parts.length === 1) return parts[0];
+
+      const lastName = parts[parts.length - 1];
+      const initials = parts.slice(0, -1).map(token => {
+        const t = token.replace(/\.+$/, '');
+        if (!t) return '';
+        const lower = t.toLowerCase();
+        if (lower === 'ng' || lower === 'ng.' || lower === 'nguyễn' || lower === 'nguyen') {
+          return 'Ng';
+        }
+        const chars = Array.from(t);
+        return chars[0];
+      }).filter(Boolean);
+
+      return initials.length ? `${initials.join('.')}.${lastName}` : lastName;
+    }
+
+    function buildTeacherDisplayNameMap(teacherList = teachers, shortMode = useShortNames) {
+      const map = {};
+      const groups = {};
+
+      teacherList.forEach(t => {
+        const key = normalizeFullNameKey(t.name);
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(t);
+      });
+
+      const toLetterSuffix = (idx) => {
+        let n = idx;
+        let s = '';
+        while (n >= 0) {
+          s = String.fromCharCode(65 + (n % 26)) + s;
+          n = Math.floor(n / 26) - 1;
+        }
+        return s;
+      };
+
+      Object.values(groups).forEach(group => {
+        const isDuplicate = group.length > 1;
+        group.forEach((t, idx) => {
+          const base = shortMode ? formatShortNameBase(t.name) : String(t.name || '').trim();
+          map[t.id] = isDuplicate ? `${base} (${toLetterSuffix(idx)})` : base;
+        });
+      });
+
+      return map;
+    }
+
+    function getTeacherDisplayName(teacherOrId, shortMode = useShortNames, nameMap = null) {
+      const id = typeof teacherOrId === 'string' ? teacherOrId : teacherOrId?.id;
+      if (!id) return '';
+      if (nameMap && nameMap[id]) return nameMap[id];
+      const computedMap = buildTeacherDisplayNameMap(teachers, shortMode);
+      if (computedMap[id]) return computedMap[id];
+      const t = typeof teacherOrId === 'object' ? teacherOrId : teachers.find(x => x.id === id);
+      return t ? (shortMode ? formatShortNameBase(t.name) : t.name) : '';
+    }
+
+    function syncShortNameCheckboxesUI() {
+      ['toggle-short-names-input', 'toggle-short-names-schedule', 'toggle-short-names-stats'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.checked = useShortNames;
+      });
+    }
+
+    function toggleShortNames(enabled) {
+      useShortNames = !!enabled;
+      syncShortNameCheckboxesUI();
+      saveData();
+      syncClusterHomeroomHeaders();
+      populateFilters();
+      renderScheduleTables();
+      renderStatistics();
+      showToast(useShortNames ? 'Đã bật hiển thị tên rút gọn (tự gắn A, B, C... nếu trùng Họ tên)!' : 'Đã chuyển về hiển thị đầy đủ Họ và tên.', 'info');
+    }
+
+    function hslToHex(h, s, l) {
+      s /= 100;
+      l /= 100;
+      const k = n => (n + h / 30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+      const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+      return `${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`.toUpperCase();
+    }
+
+    function getTeacherColorStyle(teacherId) {
+      if (!teacherId) return null;
+      const idx = teachers.findIndex(t => t.id === teacherId);
+      if (idx === -1) return null;
+      const hue = Math.round((idx * 137.508 + 18) % 360);
+      return {
+        hue,
+        bg: `hsl(${hue}, 82%, 93%)`,
+        border: `hsl(${hue}, 68%, 62%)`,
+        text: `hsl(${hue}, 74%, 22%)`,
+        dot: `hsl(${hue}, 75%, 45%)`,
+        bar: `hsl(${hue}, 72%, 48%)`,
+        hexBg: hslToHex(hue, 82, 93),
+        hexText: hslToHex(hue, 74, 22)
+      };
+    }
+
+    function toggleAutoColorTeachers(enabled) {
+      autoColorTeachers = enabled;
+      saveData();
+      renderScheduleTables();
+      renderTeachersTable();
+      renderStatistics();
+      showToast(enabled ? 'Đã bật tự động tô màu riêng cho từng giáo viên!' : 'Đã tắt tô màu giáo viên trên bảng.', 'info');
+    }
+
+    function formatDateVN(isoDate) {
+      if (!isoDate) return '';
+      const s = String(isoDate).trim();
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
+      const parts = s.split('-');
+      if (parts.length !== 3) return s;
+      return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+    }
+
+    function parseDateVNToISO(vnDate) {
+      if (!vnDate) return '';
+      const s = String(vnDate).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (!m) return null;
+      const d = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      const y = parseInt(m[3], 10);
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+      const dt = new Date(Date.UTC(y, mo - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function handleInlineDateVNChange(examId, inputEl) {
+      const iso = parseDateVNToISO(inputEl.value);
+      if (!iso) {
+        showToast('Ngày không hợp lệ! Vui lòng nhập đúng định dạng dd/mm/yyyy (VD: 28/12/2026).', 'warning');
+        const ex = exams.find(e => e.id === examId);
+        if (ex) inputEl.value = formatDateVN(ex.date);
+        return;
+      }
+      inputEl.value = formatDateVN(iso);
+      updateExamInline(examId, 'date', iso);
+    }
+
+    function calculateEndTime(startTime, durationMins) {
+      if (!startTime || !startTime.includes(':')) return '';
+      const [h, m] = startTime.split(':').map(Number);
+      if (isNaN(h) || isNaN(m)) return '';
+      const total = h * 60 + m + (parseInt(durationMins) || 0);
+      const endH = Math.floor((total / 60) % 24);
+      const endM = total % 60;
+      return `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+    }
+
+    function getShiftOrderNumber(shiftStr) {
+      if (!shiftStr) return 1;
+      const match = String(shiftStr).match(/\d+/);
+      return match ? parseInt(match[0], 10) : 1;
+    }
+
+    function syncBreakInputsUI() {
+      const i1 = document.getElementById('break-minutes-input');
+      const i2 = document.getElementById('break-minutes-schedule-input');
+      if (i1) i1.value = breakMinutes;
+      if (i2) i2.value = breakMinutes;
+    }
+
+    function updateBreakMinutes(value) {
+      const parsed = parseInt(value, 10);
+      breakMinutes = isNaN(parsed) ? DEFAULT_BREAK_MINUTES : Math.max(0, Math.min(240, parsed));
+      syncBreakInputsUI();
+      exams.forEach(ex => { ex.manualStart = false; ex.manualEnd = false; });
+      recalculateSessionTimes();
+      saveData();
+      refreshAllUI();
+      showToast(`Đã cập nhật thời gian nghỉ giữa các ca thành ${breakMinutes} phút!`, 'success');
+    }
+
+    function recalculateSessionTimes(targetDate = null, targetSession = null, anchorExamId = null) {
+      const groups = {};
+      exams.forEach(ex => {
+        if (targetDate && ex.date !== targetDate) return;
+        if (targetSession && ex.session !== targetSession) return;
+        const key = `${ex.date}__${ex.session}`;
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(ex);
+      });
+
+      Object.values(groups).forEach(group => {
+        group.sort((a, b) => getShiftOrderNumber(a.shift) - getShiftOrderNumber(b.shift));
+        let prevEndTime = null;
+        group.forEach((ex, index) => {
+          const isAnchor = anchorExamId && ex.id === anchorExamId;
+          if (index === 0) {
+            if (!isAnchor && !ex.manualStart) ex.startTime = ex.session === 'Chiều' ? DEFAULT_AFTERNOON_START : DEFAULT_MORNING_START;
+            else if (!ex.startTime) ex.startTime = ex.session === 'Chiều' ? DEFAULT_AFTERNOON_START : DEFAULT_MORNING_START;
+          } else {
+            if (!isAnchor && !ex.manualStart && prevEndTime) ex.startTime = calculateEndTime(prevEndTime, breakMinutes);
+            else if (!ex.startTime && prevEndTime) ex.startTime = calculateEndTime(prevEndTime, breakMinutes);
+          }
+          if (!ex.manualEnd || isAnchor) ex.endTime = calculateEndTime(ex.startTime, ex.duration);
+          prevEndTime = ex.endTime;
+        });
+      });
+    }
+
+    function recalculateAllExamTimes(notify = false) {
+      exams.forEach(ex => { ex.manualStart = false; ex.manualEnd = false; });
+      recalculateSessionTimes();
+      saveData();
+      refreshAllUI();
+      if (notify) showToast(`Đã tính lại toàn bộ giờ thi (nghỉ ${breakMinutes} phút)!`, 'success');
+    }
+
+    function normalizeSubjectName(sub) {
+      if (!sub) return '';
+      const raw = sub.replace(/[:.\-–]/g, ' ').replace(/\s+/g, ' ').trim();
+      const s = raw.toLowerCase();
+      if (s === 'văn' || s === 'ngữ văn' || s === 'ngu van') return 'Ngữ Văn';
+      if (s === 'toán' || s === 'toan') return 'Toán';
+      if (s === 'anh' || s === 'tiếng anh' || s === 'tieng anh') return 'Tiếng Anh';
+      if (s === 'khtn' || s === 'khoa học tự nhiên') return 'KHTN';
+      if (s === 'gdcd' || s === 'giáo dục công dân') return 'GDCD';
+      if (s.includes('sử') || s.includes('địa') || s === 'ls&đl' || s === 'lsđl' || s === 'ls & đl' || s === 'l sử & địa lí') return 'LS&ĐL';
+      if (s === 'tin' || s === 'tin học') return 'Tin học';
+      if (s === 'công nghệ' || s === 'cn') return 'Công nghệ';
+      if (s === 'hđtn' || s === 'hđ trải nghiệm' || s === 'hoạt động trải nghiệm') return 'HĐTN';
+      if (s === 'mỹ thuật' || s === 'mĩ thuật' || s === 'mt') return 'Mỹ thuật';
+      if (s === 'gdtc' || s === 'thể dục' || s === 'giáo dục thể chất') return 'GDTC';
+      if (s === 'âm nhạc' || s === 'ân') return 'Âm nhạc';
+      if (s === 'ai') return 'AI';
+      return raw.charAt(0).toUpperCase() + raw.slice(1);
+    }
+
+    function initApp() {
+      const savedTeachers = localStorage.getItem('cdy_teachers_v2');
+      const savedSubjects = localStorage.getItem('cdy_subjects_v2');
+      const savedExams = localStorage.getItem('cdy_exams_v2');
+      const savedSchedule = localStorage.getItem('cdy_schedule_v2');
+      const savedTimestamp = localStorage.getItem('cdy_last_saved_v2');
+      const savedBreak = localStorage.getItem('cdy_break_minutes_v2');
+      const savedSingleClusterSession = localStorage.getItem('cdy_single_cluster_session_v2');
+      const savedAutoColor = localStorage.getItem('cdy_auto_color_teachers_v2');
+      const savedShortNames = localStorage.getItem('cdy_use_short_names_v2');
+
+      teachers = savedTeachers ? JSON.parse(savedTeachers) : JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+      const parsedSavedSubjects = savedSubjects ? JSON.parse(savedSubjects) : null;
+      subjectsList = (Array.isArray(parsedSavedSubjects) && parsedSavedSubjects.length > 0) ? parsedSavedSubjects : [...DEFAULT_SUBJECTS];
+      exams = savedExams ? JSON.parse(savedExams) : JSON.parse(JSON.stringify(DEFAULT_EXAMS));
+      schedule = savedSchedule ? JSON.parse(savedSchedule) : {};
+      lastSavedTimeStr = savedTimestamp || getCurrentTimeStr();
+      breakMinutes = savedBreak !== null ? Math.max(0, Math.min(240, parseInt(savedBreak, 10) || 0)) : DEFAULT_BREAK_MINUTES;
+      autoColorTeachers = savedAutoColor !== null ? savedAutoColor === 'true' : true;
+      useShortNames = savedShortNames !== null ? savedShortNames === 'true' : false;
+
+      const singleClusterCb = document.getElementById('rule-single-cluster-session');
+      if (singleClusterCb && savedSingleClusterSession !== null) singleClusterCb.checked = savedSingleClusterSession === 'true';
+      const autoColorCb = document.getElementById('toggle-auto-color-teachers');
+      if (autoColorCb) autoColorCb.checked = autoColorTeachers;
+
+      syncBreakInputsUI();
+      syncShortNameCheckboxesUI();
+      refreshAllUI();
+      if (Object.keys(schedule).length === 0) runAutoSchedule(true);
+      updateSaveStatusUI(false, lastSavedTimeStr);
+      lucide.createIcons();
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function updateSaveStatusUI(unsaved, timeStr = '') {
+      hasUnsavedChanges = unsaved;
+      const badge = document.getElementById('save-status-badge');
+      const headerBtn = document.getElementById('header-save-btn');
+      if (!badge) return;
+      if (unsaved) {
+        badge.className = 'px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-amber-400/25 text-amber-200 border border-amber-300/50 flex items-center gap-1.5 animate-pulse';
+        badge.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-300"></i><span id="save-status-text">Có thay đổi chưa lưu</span>`;
+        if (headerBtn) headerBtn.classList.add('ring-2', 'ring-amber-300');
+      } else {
+        const displayTime = timeStr || lastSavedTimeStr || getCurrentTimeStr();
+        badge.className = 'px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 flex items-center gap-1.5';
+        badge.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-300"></i><span id="save-status-text">Đã lưu lúc ${displayTime}</span>`;
+        if (headerBtn) headerBtn.classList.remove('ring-2', 'ring-amber-300');
+      }
+      lucide.createIcons();
+    }
+
+    function saveData(isManual = false) {
+      const timeNow = getCurrentTimeStr();
+      const singleClusterSession = document.getElementById('rule-single-cluster-session')?.checked ?? true;
+      localStorage.setItem('cdy_teachers_v2', JSON.stringify(teachers));
+      localStorage.setItem('cdy_subjects_v2', JSON.stringify(subjectsList));
+      localStorage.setItem('cdy_exams_v2', JSON.stringify(exams));
+      localStorage.setItem('cdy_schedule_v2', JSON.stringify(schedule));
+      localStorage.setItem('cdy_break_minutes_v2', String(breakMinutes));
+      localStorage.setItem('cdy_single_cluster_session_v2', String(singleClusterSession));
+      localStorage.setItem('cdy_auto_color_teachers_v2', String(autoColorTeachers));
+      localStorage.setItem('cdy_use_short_names_v2', String(useShortNames));
+      localStorage.setItem('cdy_last_saved_v2', timeNow);
+      lastSavedTimeStr = timeNow;
+      if (isManual) updateSaveStatusUI(false, timeNow);
+      else updateSaveStatusUI(true);
+    }
+
+    function manualSaveData() {
+      saveData(true);
+      showToast(`Đã lưu toàn bộ dữ liệu thành công lúc ${lastSavedTimeStr}!`, 'success');
+    }
+
+    function exportBackupJSON() {
+      saveData(true);
+      const singleClusterSession = document.getElementById('rule-single-cluster-session')?.checked ?? true;
+      const backupPayload = {
+        app: 'PhanCongCoiThi_THCS_ChuDangYa',
+        author: 'Trần Trọng Nghĩa - Ver 1',
+        schoolYear: '2026-2027',
+        exportedAt: new Date().toISOString(),
+        breakMinutes, singleClusterSession,
+        autoColorTeachers, useShortNames, teachers, subjectsList, exams, schedule
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SaoLuu_PhanCongCoiThi_ChuDangYa_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Đã tải file sao lưu (.JSON) về máy thành công!', 'success');
+    }
+
+    function triggerImportJSON() {
+      const input = document.getElementById('import-json-input');
+      if (input) { input.value = ''; input.click(); }
+    }
+
+    function handleImportJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.teachers) || !Array.isArray(parsed.exams) || typeof parsed.schedule !== 'object') {
+            showToast('File JSON không đúng định dạng!', 'error');
+            return;
+          }
+          teachers = parsed.teachers;
+          subjectsList = Array.isArray(parsed.subjectsList) ? parsed.subjectsList : [...DEFAULT_SUBJECTS];
+          exams = parsed.exams;
+          schedule = parsed.schedule;
+          breakMinutes = typeof parsed.breakMinutes === 'number' ? Math.max(0, Math.min(240, parsed.breakMinutes)) : DEFAULT_BREAK_MINUTES;
+          if (typeof parsed.autoColorTeachers === 'boolean') autoColorTeachers = parsed.autoColorTeachers;
+          if (typeof parsed.useShortNames === 'boolean') useShortNames = parsed.useShortNames;
+          syncBreakInputsUI();
+          syncShortNameCheckboxesUI();
+          editingTimeFields = {};
+          saveData(true);
+          refreshAllUI();
+          showToast(`Đã nạp thành công dữ liệu từ "${file.name}"!`, 'success');
+        } catch (err) {
+          showToast('Lỗi đọc file JSON!', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetDefaultData() {
+      showConfirmModal('Khôi phục dữ liệu gốc', 'Nạp lại toàn bộ 23 giáo viên, môn học và lịch thi mặc định?', () => {
+        teachers = JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+        subjectsList = [...DEFAULT_SUBJECTS];
+        exams = JSON.parse(JSON.stringify(DEFAULT_EXAMS));
+        schedule = {};
+        breakMinutes = DEFAULT_BREAK_MINUTES;
+        autoColorTeachers = true;
+        useShortNames = false;
+        syncBreakInputsUI();
+        syncShortNameCheckboxesUI();
+        editingTimeFields = {};
+        refreshAllUI();
+        runAutoSchedule(true);
+        saveData(true);
+        showToast('Đã khôi phục dữ liệu gốc!', 'success');
+      });
+    }
+
+    function deleteAllData() {
+      setModalSize('max-w-lg');
+      document.getElementById('modal-title').textContent = 'Cảnh báo: Xóa dữ liệu toàn bộ';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="space-y-3">
+          <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs leading-relaxed">
+            <strong class="block text-sm mb-1">Hành động này sẽ xóa vĩnh viễn dữ liệu hiện tại trên trình duyệt:</strong>
+            <ul class="list-disc pl-4 space-y-1">
+              <li>Toàn bộ danh sách giáo viên &amp; ràng buộc giảng dạy.</li>
+              <li>Toàn bộ lịch thi, ca thi và môn kiểm tra tùy chỉnh.</li>
+              <li>Toàn bộ bảng phân công coi thi Cụm 1, Cụm 2 và bộ nhớ lưu tự động (<code>localStorage</code>).</li>
+            </ul>
+          </div>
+          <p class="text-xs text-slate-600">
+            Khuyên dùng: bấm <strong>Tải bản sao lưu (.JSON)</strong> trước nếu bạn muốn giữ lại dữ liệu hiện tại.
+          </p>
+        </div>
+      `;
+      document.getElementById('modal-footer').innerHTML = `
+        <button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-200 hover:bg-slate-300 rounded-xl">Hủy bỏ</button>
+        <button onclick="executeDeleteAllData()" class="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl flex items-center gap-1.5">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Xóa sạch toàn bộ</span>
+        </button>
+      `;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function executeDeleteAllData() {
+      teachers = [];
+      subjectsList = [...DEFAULT_SUBJECTS];
+      exams = [];
+      schedule = {};
+      editingTimeFields = {};
+      pendingImportedTeachers = [];
+      breakMinutes = DEFAULT_BREAK_MINUTES;
+      autoColorTeachers = true;
+      useShortNames = false;
+
+      [
+        'cdy_teachers_v2',
+        'cdy_subjects_v2',
+        'cdy_exams_v2',
+        'cdy_schedule_v2',
+        'cdy_break_minutes_v2',
+        'cdy_single_cluster_session_v2',
+        'cdy_auto_color_teachers_v2',
+        'cdy_use_short_names_v2',
+        'cdy_last_saved_v2'
+      ].forEach(k => localStorage.removeItem(k));
+
+      syncBreakInputsUI();
+      syncShortNameCheckboxesUI();
+      const autoColorCb = document.getElementById('toggle-auto-color-teachers');
+      if (autoColorCb) autoColorCb.checked = true;
+
+      closeModal();
+      refreshAllUI();
+      lastSavedTimeStr = getCurrentTimeStr();
+      localStorage.setItem('cdy_last_saved_v2', lastSavedTimeStr);
+      updateSaveStatusUI(false, lastSavedTimeStr);
+      showToast('Đã xóa toàn bộ dữ liệu! Bạn có thể nhập mới hoặc bấm "Khôi phục mặc định".', 'warning');
+    }
+
+    function syncClusterHomeroomHeaders() {
+      const nameMap = buildTeacherDisplayNameMap(teachers, useShortNames);
+      ALL_CLASSES.forEach(cls => {
+        const el = document.getElementById(`hdr-gvcn-${cls}`);
+        if (!el) return;
+        const cn = teachers.find(t => t.homeroom === cls);
+        const prefix = ['6C', '7B', '8B', '9B'].includes(cls) ? 'GVCN' : 'CN';
+        el.textContent = cn ? `${prefix}: ${nameMap[cn.id] || cn.name}` : `${prefix}: Chưa phân`;
+      });
+    }
+
+    function refreshAllUI() {
+      syncBreakInputsUI();
+      syncShortNameCheckboxesUI();
+      updateClusterOverviewStats();
+      renderExamsTable();
+      renderTeachersTable();
+      syncClusterHomeroomHeaders();
+      populateFilters();
+      renderScheduleTables();
+      renderStatistics();
+      lucide.createIcons();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-blue-900', 'shadow-sm');
+        btn.classList.add('text-blue-100', 'hover:bg-white/10');
+      });
+      const activeBtn = document.getElementById('btn-' + tabId);
+      activeBtn.classList.remove('text-blue-100', 'hover:bg-white/10');
+      activeBtn.classList.add('bg-white', 'text-blue-900', 'shadow-sm');
+      if (tabId === 'tab-stats') renderStatistics();
+      lucide.createIcons();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-red-700 text-white border-red-600',
+        info: 'bg-slate-800 text-white border-slate-700'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg border text-xs font-medium flex items-center gap-2.5 transition-all duration-300`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3500);
+    }
+
+    function setModalSize(maxWidthClass = 'max-w-lg') {
+      const box = document.getElementById('modal-dialog-box');
+      if (!box) return;
+      box.classList.remove('max-w-lg', 'max-w-2xl', 'max-w-4xl', 'max-w-5xl');
+      box.classList.add(maxWidthClass);
+    }
+
+    function showConfirmModal(title, message, onConfirm) {
+      setModalSize('max-w-lg');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = `<p class="text-slate-600">${message}</p>`;
+      document.getElementById('modal-footer').innerHTML = `
+        <button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-200 hover:bg-slate-300 rounded-xl">Hủy bỏ</button>
+        <button id="modal-confirm-btn" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl">Đồng ý</button>
+      `;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+      document.getElementById('modal-confirm-btn').onclick = () => { closeModal(); onConfirm(); };
+    }
+
+    function closeModal() {
+      document.getElementById('custom-modal').classList.add('hidden');
+      document.getElementById('custom-modal').classList.remove('flex');
+      setModalSize('max-w-lg');
+    }
+
+    function updateClusterOverviewStats() {
+      const c1Count = teachers.filter(t => t.scope === 'C1' || t.scope === 'BOTH').length;
+      const c2Count = teachers.filter(t => t.scope === 'C2' || t.scope === 'BOTH').length;
+      const bothCount = teachers.filter(t => t.scope === 'BOTH').length;
+      document.getElementById('stat-cum1-gv').textContent = `${c1Count} GV (gồm ${bothCount} GV liên cụm)`;
+      document.getElementById('stat-cum2-gv').textContent = `${c2Count} GV (gồm ${bothCount} GV liên cụm)`;
+      const totalEl = document.getElementById('teacher-total-count');
+      if (totalEl) totalEl.textContent = teachers.length;
+    }
+
+    function renderExamsTable() {
+      const tbody = document.getElementById('exam-schedule-tbody');
+      tbody.innerHTML = exams.map((ex, idx) => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="py-2.5 px-4 font-semibold text-slate-500">${idx + 1}</td>
+          <td class="py-2.5 px-4 font-semibold text-slate-800">${formatDateVN(ex.date)}</td>
+          <td class="py-2.5 px-4"><span class="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md font-medium">${ex.session} - ${ex.shift}</span></td>
+          <td class="py-2.5 px-4 font-bold text-indigo-700">${ex.subject}</td>
+          <td class="py-2.5 px-4">
+            <div class="flex gap-1">
+              ${[6, 7, 8, 9].map(g => `<span class="px-2 py-0.5 rounded text-[11px] font-semibold ${ex.grades.includes(g) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'}">Khối ${g}</span>`).join('')}
+            </div>
+          </td>
+          <td class="py-2.5 px-4 text-center font-semibold text-slate-700">${ex.duration} phút (${ex.startTime} – ${ex.endTime})</td>
+          <td class="py-2.5 px-4 text-right space-x-1">
+            <button onclick="openEditExamModal('${ex.id}')" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+            <button onclick="deleteExam('${ex.id}')" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAddExamModal() { openExamFormModal(null); }
+    function openEditExamModal(examId) { const ex = exams.find(e => e.id === examId); if (ex) openExamFormModal(ex); }
+
+    function ensureAvailableSubjects() {
+      if (!Array.isArray(subjectsList) || subjectsList.length === 0) {
+        subjectsList = [...DEFAULT_SUBJECTS];
+      }
+      return subjectsList;
+    }
+
+    function renderExamSubjectDropdown(selectedValue = '') {
+      const selectEl = document.getElementById('form-ex-subject');
+      if (!selectEl) return;
+      const list = ensureAvailableSubjects();
+      const target = selectedValue && list.includes(selectedValue) ? selectedValue : list[0];
+      selectEl.innerHTML = list.map(s =>
+        `<option value="${escapeHtml(s)}" ${s === target ? 'selected' : ''}>${escapeHtml(s)}</option>`
+      ).join('');
+    }
+
+    function toggleInlineAddSubjectBox() {
+      const box = document.getElementById('inline-add-subject-box');
+      if (!box) return;
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        const inp = document.getElementById('inline-new-subject-input');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+      }
+    }
+
+    function confirmInlineAddSubject() {
+      const inp = document.getElementById('inline-new-subject-input');
+      if (!inp) return;
+      const raw = inp.value.trim();
+      if (!raw) {
+        showToast('Vui lòng nhập tên môn mới!', 'warning');
+        inp.focus();
+        return;
+      }
+      ensureAvailableSubjects();
+      const existed = subjectsList.find(s => s.toLowerCase() === raw.toLowerCase());
+      if (existed) {
+        renderExamSubjectDropdown(existed);
+        showToast(`Môn "${existed}" đã có sẵn trong danh sách!`, 'info');
+      } else {
+        subjectsList.push(raw);
+        saveData();
+        renderExamSubjectDropdown(raw);
+        renderScheduleTables();
+        showToast(`Đã thêm môn "${raw}" vào danh sách!`, 'success');
+      }
+      const box = document.getElementById('inline-add-subject-box');
+      if (box) box.classList.add('hidden');
+    }
+
+    function removeSelectedExamSubject() {
+      const selectEl = document.getElementById('form-ex-subject');
+      if (!selectEl) return;
+      ensureAvailableSubjects();
+      const currentSub = selectEl.value;
+      if (!currentSub) return;
+      if (subjectsList.length <= 1) {
+        showToast('Phải giữ lại ít nhất 1 môn trong danh sách!', 'warning');
+        return;
+      }
+      const idx = subjectsList.indexOf(currentSub);
+      if (idx !== -1) {
+        subjectsList.splice(idx, 1);
+        saveData();
+        const nextSub = subjectsList[Math.min(idx, subjectsList.length - 1)] || subjectsList[0];
+        renderExamSubjectDropdown(nextSub);
+        renderScheduleTables();
+        showToast(`Đã xóa môn "${currentSub}" khỏi danh sách!`, 'info');
+      }
+    }
+
+    function openExamFormModal(ex) {
+      setModalSize('max-w-lg');
+      ensureAvailableSubjects();
+      const isEdit = !!ex;
+      const defaultDate = exams.length > 0 ? exams[exams.length - 1].date : '2026-12-28';
+      const initSession = isEdit ? ex.session : 'Sáng';
+      const initShift = isEdit ? ex.shift : 'Ca 1';
+      const initDuration = isEdit ? ex.duration : 60;
+      const initStart = isEdit ? ex.startTime : '07:30';
+      const initEnd = isEdit ? ex.endTime : calculateEndTime(initStart, initDuration);
+      const initSubject = isEdit && ex.subject ? ex.subject : subjectsList[0];
+      const subjectOptionsList = (isEdit && ex.subject && !subjectsList.includes(ex.subject))
+        ? [...subjectsList, ex.subject]
+        : subjectsList;
+
+      document.getElementById('modal-title').textContent = isEdit ? 'Chỉnh sửa Ca thi' : 'Thêm Ca thi mới';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="space-y-3">
+          <div class="grid grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Ngày (dd/mm/yyyy)</label><input type="text" id="form-ex-date" value="${formatDateVN(isEdit ? ex.date : defaultDate)}" placeholder="dd/mm/yyyy" maxlength="10" class="w-full px-2.5 py-2 text-xs font-semibold text-center border border-slate-300 rounded-xl"></div>
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Buổi</label><select id="form-ex-session" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl"><option value="Sáng" ${initSession === 'Sáng' ? 'selected' : ''}>Sáng</option><option value="Chiều" ${initSession === 'Chiều' ? 'selected' : ''}>Chiều</option></select></div>
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Ca</label><select id="form-ex-shift" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl"><option value="Ca 1" ${initShift === 'Ca 1' ? 'selected' : ''}>Ca 1</option><option value="Ca 2" ${initShift === 'Ca 2' ? 'selected' : ''}>Ca 2</option><option value="Ca 3" ${initShift === 'Ca 3' ? 'selected' : ''}>Ca 3</option></select></div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Thời lượng (p)</label><input type="number" id="form-ex-duration" value="${initDuration}" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl"></div>
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Bắt đầu</label><input type="time" id="form-ex-start" value="${initStart}" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl"></div>
+            <div><label class="block text-xs font-bold text-slate-700 mb-1">Kết thúc</label><input type="time" id="form-ex-end" value="${initEnd}" class="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Môn thi</label>
+            <div class="flex items-center gap-1.5">
+              <select id="form-ex-subject" class="flex-1 px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                ${subjectOptionsList.map(s => `<option value="${escapeHtml(s)}" ${initSubject === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+              </select>
+              <button type="button" onclick="toggleInlineAddSubjectBox()" title="Thêm môn mới vào danh sách"
+                class="w-9 h-9 shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base flex items-center justify-center shadow-sm transition">
+                +
+              </button>
+              <button type="button" onclick="removeSelectedExamSubject()" title="Xóa môn đang chọn khỏi danh sách"
+                class="w-9 h-9 shrink-0 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-base flex items-center justify-center shadow-sm transition">
+                -
+              </button>
+            </div>
+            <div id="inline-add-subject-box" class="hidden mt-2 p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 flex items-center gap-2">
+              <input type="text" id="inline-new-subject-input" placeholder="Nhập tên môn mới (VD: Lịch sử, Địa lí...)"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();confirmInlineAddSubject();}"
+                class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <button type="button" onclick="confirmInlineAddSubject()" class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg whitespace-nowrap">
+                Thêm
+              </button>
+              <button type="button" onclick="toggleInlineAddSubjectBox()" class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">
+                Hủy
+              </button>
+            </div>
+          </div>
+          <div class="flex gap-3">${[6, 7, 8, 9].map(g => `<label class="flex items-center gap-1.5 text-xs"><input type="checkbox" class="form-ex-grade" value="${g}" ${!isEdit || ex.grades.includes(g) ? 'checked' : ''}>Khối ${g}</label>`).join('')}</div>
+        </div>
+      `;
+      document.getElementById('modal-footer').innerHTML = `
+        <button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-200 rounded-xl">Hủy</button>
+        <button onclick="saveExamForm('${isEdit ? ex.id : ''}')" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl">Lưu</button>
+      `;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+    }
+
+    function saveExamForm(examId) {
+      const rawDate = document.getElementById('form-ex-date').value;
+      const date = parseDateVNToISO(rawDate);
+      if (!date) { showToast('Ngày không hợp lệ! Vui lòng nhập đúng định dạng dd/mm/yyyy.', 'warning'); return; }
+      const session = document.getElementById('form-ex-session').value;
+      const shift = document.getElementById('form-ex-shift').value;
+      const duration = parseInt(document.getElementById('form-ex-duration').value) || 45;
+      const startTime = document.getElementById('form-ex-start').value || '07:30';
+      const endTime = document.getElementById('form-ex-end').value || calculateEndTime(startTime, duration);
+      const subject = document.getElementById('form-ex-subject').value;
+      const grades = Array.from(document.querySelectorAll('.form-ex-grade:checked')).map(cb => parseInt(cb.value));
+      if (!date || grades.length === 0) return;
+
+      let targetId = examId;
+      if (examId) {
+        const idx = exams.findIndex(e => e.id === examId);
+        if (idx !== -1) exams[idx] = { ...exams[idx], date, session, shift, duration, startTime, endTime, subject, grades };
+      } else {
+        targetId = 'EX' + Date.now();
+        exams.push({ id: targetId, date, session, shift, subject, grades, duration, startTime, endTime, manualEnd: false });
+        schedule[targetId] = { C1: { rooms: {}, gthl: '' }, C2: { rooms: {}, gthl: '' } };
+        ['C1', 'C2'].forEach(cId => CLUSTERS[cId].rooms.forEach(rc => { if (grades.includes(parseInt(rc.charAt(0)))) schedule[targetId][cId].rooms[rc] = { gt1: '', gt2: '' }; }));
+      }
+      recalculateSessionTimes(date, session, targetId);
+      saveData();
+      closeModal();
+      refreshAllUI();
+    }
+
+    function deleteExam(examId) {
+      exams = exams.filter(e => e.id !== examId);
+      delete schedule[examId];
+      saveData();
+      refreshAllUI();
+    }
+
+    function updateExamInline(examId, field, value) {
+      const ex = exams.find(e => e.id === examId);
+      if (!ex) return;
+      if (field === 'duration') { ex.duration = Math.max(5, parseInt(value) || 45); ex.manualEnd = false; recalculateSessionTimes(ex.date, ex.session, ex.id); }
+      else if (field === 'startTime') { ex.startTime = value; ex.manualStart = true; ex.manualEnd = false; recalculateSessionTimes(ex.date, ex.session, ex.id); }
+      else if (field === 'endTime') { ex.endTime = value; ex.manualEnd = true; recalculateSessionTimes(ex.date, ex.session, ex.id); }
+      else if (field === 'session' || field === 'shift' || field === 'date') { ex[field] = value; ex.manualStart = false; ex.manualEnd = false; recalculateSessionTimes(ex.date, ex.session); }
+      else ex[field] = value;
+      saveData();
+      refreshAllUI();
+    }
+
+    function quickAddExamShift(afterExamId = null) {
+      const refEx = afterExamId ? exams.find(e => e.id === afterExamId) : exams[exams.length - 1];
+      const newDate = refEx ? refEx.date : '2026-12-30';
+      const newSession = refEx ? refEx.session : 'Sáng';
+      const newId = 'EX' + Date.now();
+      const newStart = refEx && refEx.endTime ? calculateEndTime(refEx.endTime, breakMinutes) : '07:30';
+      const newExam = { id: newId, date: newDate, session: newSession, shift: 'Ca 2', subject: subjectsList[0] || 'Toán', grades: [6, 7, 8, 9], duration: 45, startTime: newStart, endTime: calculateEndTime(newStart, 45), manualEnd: false };
+      if (afterExamId) exams.splice(exams.findIndex(e => e.id === afterExamId) + 1, 0, newExam);
+      else exams.push(newExam);
+      schedule[newId] = { C1: { rooms: {}, gthl: '' }, C2: { rooms: {}, gthl: '' } };
+      ['C1', 'C2'].forEach(cId => CLUSTERS[cId].rooms.forEach(rc => schedule[newId][cId].rooms[rc] = { gt1: '', gt2: '' }));
+      recalculateSessionTimes(newDate, newSession);
+      saveData();
+      refreshAllUI();
+    }
+
+    function openAddSubjectModal() {
+      setModalSize('max-w-lg');
+      document.getElementById('modal-title').textContent = 'Thêm Môn kiểm tra mới';
+      document.getElementById('modal-body').innerHTML = `<input type="text" id="new-subject-name" placeholder="Tên môn..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl">`;
+      document.getElementById('modal-footer').innerHTML = `<button onclick="closeModal()" class="px-4 py-2 text-xs bg-slate-200 rounded-xl">Đóng</button><button onclick="confirmAddSubject()" class="px-4 py-2 text-xs text-white bg-emerald-600 rounded-xl">Thêm</button>`;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+    }
+
+    function confirmAddSubject() {
+      const name = document.getElementById('new-subject-name').value.trim();
+      if (!name) return;
+      if (!subjectsList.includes(name)) subjectsList.push(name);
+      saveData(); closeModal(); refreshAllUI();
+    }
+
+    // ==================== CHỈNH SỬA TRỰC TIẾP & CHI TIẾT BẢNG NHÂN SỰ ====================
+    function renderTeachersTable() {
+      const keyword = (document.getElementById('search-teacher-input')?.value || '').toLowerCase();
+      const tbody = document.getElementById('teachers-tbody');
+      const totalEl = document.getElementById('teacher-total-count');
+      if (totalEl) totalEl.textContent = teachers.length;
+      const nameMap = buildTeacherDisplayNameMap(teachers, useShortNames);
+
+      const filtered = teachers.filter(t =>
+        t.name.toLowerCase().includes(keyword) ||
+        (nameMap[t.id] || '').toLowerCase().includes(keyword) ||
+        (t.dept || '').toLowerCase().includes(keyword) ||
+        (t.homeroom || '').toLowerCase().includes(keyword) ||
+        (t.teaches || []).some(m => m.subject.toLowerCase().includes(keyword) || m.classes.join(' ').toLowerCase().includes(keyword))
+      );
+
+      tbody.innerHTML = filtered.map((t, idx) => {
+        const colorStyle = getTeacherColorStyle(t.id);
+        const nameStyle = autoColorTeachers && colorStyle
+          ? `background-color:${colorStyle.bg};border-color:${colorStyle.border};color:${colorStyle.text};`
+          : 'background-color:#ffffff;border-color:#cbd5e1;color:#1e293b;';
+
+        const teachesHtml = (t.teaches || []).map((m, mIdx) => `
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200/80 rounded-md border border-slate-200 mr-1 mb-1 text-[11px]">
+            <span><strong>${escapeHtml(m.subject)}:</strong> ${escapeHtml(m.classes.join(', '))}</span>
+            <button type="button" onclick="removeTeacherSubjectItem('${t.id}', ${mIdx})" class="text-slate-400 hover:text-red-600 font-bold ml-0.5 leading-none" title="Xóa môn dạy này">&times;</button>
+          </span>
+        `).join('');
+
+        const displayHint = useShortNames && nameMap[t.id] !== t.name
+          ? `<div class="mt-0.5 pl-4 text-[10px] font-semibold text-amber-700">Hiển thị rút gọn: ${escapeHtml(nameMap[t.id])}</div>`
+          : '';
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition align-top">
+            <td class="py-2.5 px-2.5 text-center font-semibold text-slate-500 pt-3">${idx + 1}</td>
+            
+            <!-- Cột 1: Họ và tên Giáo viên (Sửa trực tiếp) -->
+            <td class="py-2 px-3">
+              <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full shrink-0 border" style="background-color:${colorStyle?.dot || '#94a3b8'};"></span>
+                <input type="text" value="${escapeHtml(t.name)}"
+                  onchange="quickUpdateTeacherField('${t.id}', 'name', this.value)"
+                  style="${nameStyle}"
+                  class="w-full px-2 py-1 text-xs font-bold rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                  title="Nhấp để sửa Họ và tên Giáo viên" />
+              </div>
+              ${displayHint}
+              <input type="text" value="${escapeHtml(t.note || '')}"
+                onchange="quickUpdateTeacherField('${t.id}', 'note', this.value)"
+                placeholder="Ghi chú chức vụ / kiêm nhiệm..."
+                class="w-full mt-1 pl-4 pr-1.5 py-0.5 text-[11px] text-slate-500 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-slate-300 rounded focus:outline-none transition" />
+            </td>
+
+            <!-- Cột 2: Chuyên môn / Tổ (Sửa trực tiếp) -->
+            <td class="py-2 px-3">
+              <input type="text" value="${escapeHtml(t.dept || '')}"
+                onchange="quickUpdateTeacherField('${t.id}', 'dept', this.value)"
+                placeholder="VD: Tổ Tự nhiên (Toán)"
+                class="w-full px-2 py-1 text-xs text-slate-700 bg-white/70 hover:bg-white focus:bg-white border border-slate-200 focus:border-blue-500 rounded-lg focus:outline-none transition"
+                title="Nhấp để sửa Chuyên môn / Tổ" />
+            </td>
+
+            <!-- Cột 3: Lớp CN (Chọn trực tiếp) -->
+            <td class="py-2 px-2.5">
+              <select onchange="quickUpdateTeacherField('${t.id}', 'homeroom', this.value)"
+                class="w-full px-2 py-1 text-xs font-bold rounded-lg border transition ${t.homeroom ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-white text-slate-500 border-slate-200'}"
+                title="Chọn Lớp chủ nhiệm">
+                <option value="" ${!t.homeroom ? 'selected' : ''}>— Không —</option>
+                ${ALL_CLASSES.map(cls => `<option value="${cls}" ${t.homeroom === cls ? 'selected' : ''}>Lớp ${cls}</option>`).join('')}
+              </select>
+            </td>
+
+            <!-- Cột 4: Môn & Lớp đang dạy (Cấm coi trùng) -->
+            <td class="py-2 px-3">
+              <div class="flex flex-wrap items-center">
+                ${teachesHtml || '<span class="text-[11px] text-slate-400 italic mr-2">Chưa khai báo môn dạy</span>'}
+              </div>
+              <div class="mt-1 flex items-center gap-1.5">
+                <button type="button" onclick="openEditTeacherModal('${t.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition">
+                  <i data-lucide="plus-circle" class="w-3 h-3"></i>
+                  <span>Sửa / Thêm môn & lớp</span>
+                </button>
+              </div>
+            </td>
+
+            <!-- Cột 5: Phạm vi Cụm coi thi -->
+            <td class="py-2 px-3">
+              <select onchange="quickUpdateTeacherScope('${t.id}', this.value)" class="w-full px-2 py-1.5 rounded-lg text-xs font-semibold border ${getScopeStyle(t.scope)}">
+                <option value="C1" ${t.scope === 'C1' ? 'selected' : ''}>Chỉ Cụm 1</option>
+                <option value="C2" ${t.scope === 'C2' ? 'selected' : ''}>Chỉ Cụm 2</option>
+                <option value="BOTH" ${t.scope === 'BOTH' ? 'selected' : ''}>Cả 2 Cụm</option>
+                <option value="GTHL_ONLY" ${t.scope === 'GTHL_ONLY' ? 'selected' : ''}>Chỉ Hành lang</option>
+                <option value="EXEMPT" ${t.scope === 'EXEMPT' ? 'selected' : ''}>Miễn coi</option>
+              </select>
+            </td>
+
+            <!-- Cột 6: Thao tác -->
+            <td class="py-2 px-2.5 text-right whitespace-nowrap">
+              <button onclick="openEditTeacherModal('${t.id}')" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg" title="Mở biểu mẫu sửa chi tiết giáo viên">
+                <i data-lucide="file-edit" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteTeacher('${t.id}')" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg" title="Xóa giáo viên">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function getScopeStyle(scope) {
+      switch (scope) {
+        case 'C1': return 'bg-blue-50 text-blue-800 border-blue-200';
+        case 'C2': return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+        case 'BOTH': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        case 'GTHL_ONLY': return 'bg-amber-50 text-amber-800 border-amber-200';
+        default: return 'bg-slate-100 text-slate-600 border-slate-300';
+      }
+    }
+
+    function quickUpdateTeacherField(teacherId, field, value) {
+      const t = teachers.find(item => item.id === teacherId);
+      if (!t) return;
+      const trimmed = typeof value === 'string' ? value.trim() : value;
+      if (field === 'name' && !trimmed) {
+        showToast('Họ và tên giáo viên không được để trống!', 'warning');
+        renderTeachersTable();
+        return;
+      }
+      t[field] = trimmed;
+      saveData();
+      if (field === 'homeroom') syncClusterHomeroomHeaders();
+      populateFilters();
+      renderScheduleTables();
+      renderStatistics();
+      showToast(`Đã cập nhật thông tin của ${t.name}!`, 'success');
+    }
+
+    function removeTeacherSubjectItem(teacherId, subjectIndex) {
+      const t = teachers.find(item => item.id === teacherId);
+      if (!t || !Array.isArray(t.teaches)) return;
+      t.teaches.splice(subjectIndex, 1);
+      saveData();
+      renderTeachersTable();
+      renderScheduleTables();
+      showToast(`Đã xóa môn dạy khỏi danh sách của ${t.name}.`, 'info');
+    }
+
+    function quickUpdateTeacherScope(teacherId, newScope) {
+      const t = teachers.find(item => item.id === teacherId);
+      if (t) {
+        t.scope = newScope;
+        saveData();
+        updateClusterOverviewStats();
+        renderScheduleTables();
+        showToast(`Đã cập nhật phạm vi coi thi cho ${t.name}.`, 'success');
+      }
+    }
+
+    function openAddTeacherModal() { openTeacherFormModal(null); }
+    function openEditTeacherModal(id) { const t = teachers.find(x => x.id === id); if (t) openTeacherFormModal(t); }
+
+    function formatTeachesToCompactText(teachesArr) {
+      if (!Array.isArray(teachesArr) || teachesArr.length === 0) return '';
+      return teachesArr.map(m => `${m.subject} ${m.classes.join(',')}`).join('; ');
+    }
+
+    function openTeacherFormModal(t) {
+      setModalSize('max-w-2xl');
+      const isEdit = !!t;
+      const currentTeaches = isEdit ? JSON.parse(JSON.stringify(t.teaches || [])) : [];
+      const subjectOptions = [...new Set([...subjectsList, 'HĐTN', 'Mỹ thuật', 'GDTC', 'Âm nhạc', 'AI'])];
+
+      document.getElementById('modal-title').textContent = isEdit
+        ? `Chỉnh sửa Hồ sơ & Ràng buộc Giảng dạy: ${t.name}`
+        : 'Thêm Giáo viên mới vào Danh sách';
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Họ và tên Giáo viên <span class="text-red-500">*</span></label>
+              <input type="text" id="form-gv-name" value="${isEdit ? escapeHtml(t.name) : ''}" placeholder="VD: Trần Trọng Nghĩa" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Chuyên môn / Tổ</label>
+              <input type="text" id="form-gv-dept" value="${isEdit ? escapeHtml(t.dept || '') : 'Tổ Tự nhiên'}" placeholder="VD: Tổ Tự nhiên (Toán)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Lớp Chủ nhiệm (Lớp CN)</label>
+              <select id="form-gv-homeroom" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="" ${!isEdit || !t.homeroom ? 'selected' : ''}>— Không chủ nhiệm —</option>
+                ${ALL_CLASSES.map(cls => `<option value="${cls}" ${isEdit && t.homeroom === cls ? 'selected' : ''}>Lớp ${cls}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Phạm vi Cụm coi thi</label>
+              <select id="form-gv-scope" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                <option value="C1" ${isEdit && t.scope === 'C1' ? 'selected' : ''}>Chỉ Cụm 1 (6C, 7B, 8B, 9B)</option>
+                <option value="C2" ${isEdit && t.scope === 'C2' ? 'selected' : ''}>Chỉ Cụm 2 (6A, 6B, 7A, 8A, 9A)</option>
+                <option value="BOTH" ${isEdit && t.scope === 'BOTH' ? 'selected' : ''}>Cả 2 Cụm (Liên cụm)</option>
+                <option value="GTHL_ONLY" ${isEdit && t.scope === 'GTHL_ONLY' ? 'selected' : ''}>Chỉ Hành lang</option>
+                <option value="EXEMPT" ${isEdit && t.scope === 'EXEMPT' ? 'selected' : ''}>Miễn coi thi</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú / Chức vụ</label>
+              <input type="text" id="form-gv-note" value="${isEdit ? escapeHtml(t.note || '') : ''}" placeholder="VD: Tổ trưởng / Thư ký..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl">
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-800">Môn & Lớp đang dạy (Cấm coi trùng môn tại các lớp này)</label>
+              <span class="text-[11px] text-slate-500">Bấm × để bỏ môn</span>
+            </div>
+
+            <div id="modal-teaches-list" class="space-y-1.5"></div>
+
+            <div class="pt-2.5 border-t border-slate-200 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="modal-new-teach-subject" class="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white">
+                  ${subjectOptions.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+                </select>
+                <div class="flex flex-wrap gap-1.5">
+                  ${ALL_CLASSES.map(cls => `
+                    <label class="inline-flex items-center gap-1 px-2 py-1 bg-white border border-slate-300 rounded-md text-[11px] font-semibold cursor-pointer hover:bg-blue-50">
+                      <input type="checkbox" class="modal-teach-class-cb rounded text-blue-600" value="${cls}">
+                      <span>${cls}</span>
+                    </label>
+                  `).join('')}
+                </div>
+                <button type="button" onclick="addTeachRowInModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Thêm môn này</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">
+                Hoặc nhập/sửa nhanh theo cú pháp Bảng phân công chuyên môn (VD: <code class="bg-white px-1 rounded border">Toán 7B(4), 9B(4); Tin 6A,6B,6C(3)</code>):
+              </label>
+              <div class="flex gap-2">
+                <input type="text" id="modal-teaches-raw-text" value="${escapeHtml(formatTeachesToCompactText(currentTeaches))}" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                <button type="button" onclick="parseRawTextIntoModalTeaches()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold rounded-lg whitespace-nowrap">
+                  Cập nhật từ chuỗi
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      window._modalTempTeaches = currentTeaches;
+      renderModalTeachesList();
+
+      document.getElementById('modal-footer').innerHTML = `
+        <button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-200 hover:bg-slate-300 rounded-xl">Hủy bỏ</button>
+        <button onclick="saveTeacherForm('${isEdit ? t.id : ''}')" class="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl flex items-center gap-1.5">
+          <i data-lucide="save" class="w-3.5 h-3.5"></i>
+          <span>Lưu thông tin Giáo viên</span>
+        </button>
+      `;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function renderModalTeachesList() {
+      const container = document.getElementById('modal-teaches-list');
+      if (!container) return;
+      const list = window._modalTempTeaches || [];
+      if (list.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-400 italic py-1">Chưa có môn giảng dạy nào được gắn.</div>`;
+        return;
+      }
+      container.innerHTML = list.map((item, idx) => `
+        <div class="flex items-center justify-between px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+          <div>
+            <strong class="text-indigo-700">${escapeHtml(item.subject)}:</strong>
+            <span class="text-slate-700 font-medium ml-1">${escapeHtml(item.classes.join(', '))}</span>
+          </div>
+          <button type="button" onclick="removeTeachRowInModal(${idx})" class="text-red-500 hover:text-red-700 font-bold px-1.5" title="Xóa dòng này">&times;</button>
+        </div>
+      `).join('');
+    }
+
+    function addTeachRowInModal() {
+      const sub = document.getElementById('modal-new-teach-subject')?.value;
+      const classes = Array.from(document.querySelectorAll('.modal-teach-class-cb:checked')).map(cb => cb.value);
+      if (!sub || classes.length === 0) {
+        showToast('Vui lòng chọn ít nhất 1 lớp cho môn giảng dạy!', 'warning');
+        return;
+      }
+      const existing = window._modalTempTeaches.find(m => m.subject.toLowerCase() === sub.toLowerCase());
+      if (existing) {
+        existing.classes = [...new Set([...existing.classes, ...classes])].sort();
+      } else {
+        window._modalTempTeaches.push({ subject: sub, classes });
+      }
+      document.querySelectorAll('.modal-teach-class-cb').forEach(cb => cb.checked = false);
+      const rawInput = document.getElementById('modal-teaches-raw-text');
+      if (rawInput) rawInput.value = formatTeachesToCompactText(window._modalTempTeaches);
+      renderModalTeachesList();
+    }
+
+    function removeTeachRowInModal(idx) {
+      window._modalTempTeaches.splice(idx, 1);
+      const rawInput = document.getElementById('modal-teaches-raw-text');
+      if (rawInput) rawInput.value = formatTeachesToCompactText(window._modalTempTeaches);
+      renderModalTeachesList();
+    }
+
+    function parseRawTextIntoModalTeaches() {
+      const raw = document.getElementById('modal-teaches-raw-text')?.value || '';
+      const parsed = parseTeachingCellText(raw);
+      window._modalTempTeaches = parsed.teaches;
+      if (parsed.homeroom) {
+        const hrSel = document.getElementById('form-gv-homeroom');
+        if (hrSel) hrSel.value = parsed.homeroom;
+      }
+      renderModalTeachesList();
+      showToast('Đã phân tích chuỗi môn & lớp giảng dạy!', 'info');
+    }
+
+    function saveTeacherForm(id) {
+      const name = document.getElementById('form-gv-name').value.trim();
+      const dept = document.getElementById('form-gv-dept').value.trim();
+      const homeroom = document.getElementById('form-gv-homeroom').value;
+      const scope = document.getElementById('form-gv-scope').value;
+      const note = document.getElementById('form-gv-note').value.trim();
+      const teaches = JSON.parse(JSON.stringify(window._modalTempTeaches || []));
+
+      if (!name) {
+        showToast('Vui lòng nhập Họ và tên Giáo viên!', 'warning');
+        return;
+      }
+
+      if (id) {
+        const idx = teachers.findIndex(t => t.id === id);
+        if (idx !== -1) {
+          teachers[idx] = { ...teachers[idx], name, dept, homeroom, scope, note, teaches };
+        }
+      } else {
+        teachers.push({
+          id: 'GV' + Date.now(),
+          stt: teachers.length + 1,
+          name,
+          dept,
+          homeroom,
+          scope,
+          teaches,
+          note
+        });
+      }
+      saveData();
+      closeModal();
+      refreshAllUI();
+      showToast(`Đã lưu thông tin giáo viên "${name}"!`, 'success');
+    }
+
+    function deleteTeacher(id) {
+      const t = teachers.find(x => x.id === id);
+      showConfirmModal('Xóa Giáo viên', `Bạn có chắc chắn muốn xóa giáo viên <strong>${escapeHtml(t?.name || '')}</strong> khỏi danh sách?`, () => {
+        teachers = teachers.filter(item => item.id !== id);
+        saveData();
+        refreshAllUI();
+        showToast('Đã xóa giáo viên khỏi danh sách.', 'info');
+      });
+    }
+
+    // ==================== BÓC TÁCH TỆP PHÂN CÔNG CHUYÊN MÔN (.DOCX / .XLSX) ====================
+    function triggerImportTeachersFile() {
+      const input = document.getElementById('import-teachers-file-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    function inferDepartmentFromMajor(major, taskNote, posNote) {
+      const m = (major || '').trim();
+      const ml = m.toLowerCase();
+      const combined = `${posNote || ''} ${taskNote || ''}`.toUpperCase();
+
+      if (combined.includes('HT') && !combined.includes('TT')) return `BGH (${m || 'Quản lý'})`;
+      if (combined.includes('TIỂU HỌC') || (taskNote || '').toLowerCase().includes('tiểu học')) {
+        return `GV Tiểu học (${m || 'Tăng cường'})`;
+      }
+      if (['văn', 'ngữ văn', 'lịch sử', 'địa lí', 'sử', 'địa', 'gdcd'].some(k => ml.includes(k))) {
+        return `Tổ Xã hội (${m})`;
+      }
+      if (['toán', 'lý', 'vật lí', 'hóa', 'sinh', 'tin', 'công nghệ', 'khtn'].some(k => ml.includes(k))) {
+        return `Tổ Tự nhiên (${m})`;
+      }
+      if (['anh', 'mỹ thuật', 'mĩ thuật', 'thể dục', 'gdtc', 'âm nhạc'].some(k => ml.includes(k))) {
+        return `Tổ Anh-Thể-Mỹ (${m})`;
+      }
+      return m || 'Tổ Chuyên môn';
+    }
+
+    function inferScopeFromTeacherData(homeroom, teaches, posNote, taskNote, extraNote) {
+      const posUpper = (posNote || '').toUpperCase();
+      const taskUpper = (taskNote || '').toUpperCase();
+      const extraLower = (extraNote || '').toLowerCase();
+
+      if (posUpper === 'HT' || posUpper.includes('HIỆU TRƯỞNG')) return 'GTHL_ONLY';
+      if (taskUpper.includes('THƯ KÍ') || taskUpper.includes('THƯ KÝ')) return 'EXEMPT';
+      if (extraLower.includes('miễn coi')) return 'EXEMPT';
+      if (extraLower.includes('hành lang')) return 'GTHL_ONLY';
+
+      const allClasses = new Set();
+      if (homeroom) allClasses.add(homeroom);
+      (teaches || []).forEach(t => (t.classes || []).forEach(c => allClasses.add(c)));
+
+      const c1Rooms = new Set(CLUSTERS.C1.rooms);
+      const c2Rooms = new Set(CLUSTERS.C2.rooms);
+
+      let hasC1 = false;
+      let hasC2 = false;
+      allClasses.forEach(c => {
+        if (c1Rooms.has(c)) hasC1 = true;
+        if (c2Rooms.has(c)) hasC2 = true;
+      });
+
+      if (homeroom) {
+        if (c1Rooms.has(homeroom) && !hasC2) return 'C1';
+        if (c2Rooms.has(homeroom) && !hasC1) return 'C2';
+      }
+      if (hasC1 && hasC2) return 'BOTH';
+      if (hasC1) return 'C1';
+      if (hasC2) return 'C2';
+      return 'BOTH';
+    }
+
+    function parseTeachingCellText(rawText) {
+      if (!rawText) return { homeroom: '', teaches: [] };
+
+      let text = String(rawText)
+        .replace(/\r?\n/g, '; ')
+        .replace(/\(\s*\d+\s*\)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      let homeroom = '';
+
+      const cnRegex = /(?:C\.?\s*Nhiệm|Chủ\s*nhiệm|GVCN)\s*[:\-]?\s*([6-9][ABC]?)/gi;
+      let cnMatch;
+      while ((cnMatch = cnRegex.exec(text)) !== null) {
+        const rawCls = cnMatch[1].toUpperCase();
+        if (ALL_CLASSES.includes(rawCls)) {
+          homeroom = rawCls;
+        } else if (/^[6-9]$/.test(rawCls)) {
+          const candidateA = rawCls + 'A';
+          const candidateB = rawCls + 'B';
+          if (text.toUpperCase().includes(candidateA)) homeroom = candidateA;
+          else if (text.toUpperCase().includes(candidateB)) homeroom = candidateB;
+          else homeroom = candidateA;
+        }
+      }
+
+      let cleanedForSubjects = text.replace(/(?:C\.?\s*Nhiệm|Chủ\s*nhiệm|GVCN)\s*[:\-]?\s*[6-9][ABC]?/gi, '; ');
+      const subjectKeywordsPattern = '(?:L\\.\\s*Sử\\s*&\\s*Địa\\s*lí|Lịch\\s*sử\\s*&\\s*Địa\\s*lí|LS\\s*&\\s*ĐL|Ngữ\\s*Văn|Văn|Toán|Tiếng\\s*Anh|Anh|KHTN|GDCD|Công\\s*nghệ|Tin\\s*học|Tin|HĐ\\s*trải\\s*nghiệm|HĐTN|Mỹ\\s*thuật|Mĩ\\s*thuật|GDTC|Thể\\s*dục|Âm\\s*nhạc|ÂN|BDHSG\\s*[^;]+|AI)';
+      cleanedForSubjects = cleanedForSubjects.replace(new RegExp(`(?<!^|[;,])\\s+(?=${subjectKeywordsPattern}\\s*[:\\-]?\\s*[1-9])`, 'gi'), '; ');
+
+      const segments = cleanedForSubjects.split(/[;.]+/).map(s => s.trim()).filter(Boolean);
+      const teachesMap = {};
+
+      segments.forEach(seg => {
+        if (/^BDHSG/i.test(seg)) return;
+        const firstClassMatch = seg.match(/\b([1-9][A-Z])\b/i);
+        if (!firstClassMatch) return;
+        const idx = firstClassMatch.index;
+        const rawSub = seg.slice(0, idx).replace(/[:\-–,]+$/g, '').trim();
+        const restClassesStr = seg.slice(idx);
+        if (!rawSub) return;
+        const normSub = normalizeSubjectName(rawSub);
+        const foundClasses = (restClassesStr.match(/\b([1-9][A-Z])\b/gi) || [])
+          .map(c => c.toUpperCase())
+          .filter(c => ALL_CLASSES.includes(c));
+        if (foundClasses.length > 0) {
+          if (!teachesMap[normSub]) teachesMap[normSub] = new Set();
+          foundClasses.forEach(c => teachesMap[normSub].add(c));
+        }
+      });
+
+      const teaches = Object.entries(teachesMap).map(([subject, clsSet]) => ({
+        subject,
+        classes: [...clsSet].sort()
+      }));
+
+      return { homeroom, teaches };
+    }
+
+    async function handleImportTeachersFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      try {
+        let parsedList = [];
+        if (ext === 'docx') {
+          if (typeof mammoth === 'undefined') { showToast('Thư viện đọc Word đang tải, vui lòng thử lại sau 2 giây!', 'warning'); return; }
+          const arrayBuffer = await file.arrayBuffer();
+          const result = await mammoth.convertToHtml({ arrayBuffer });
+          parsedList = parseTeachersFromDocxHtml(result.value);
+        } else if (ext === 'xlsx' || ext === 'xls') {
+          if (typeof ExcelJS === 'undefined') { showToast('Thư viện đọc Excel đang tải, vui lòng thử lại sau 2 giây!', 'warning'); return; }
+          const arrayBuffer = await file.arrayBuffer();
+          parsedList = await parseTeachersFromExcelBuffer(arrayBuffer);
+        } else {
+          showToast('Vui lòng chọn tệp định dạng .docx hoặc .xlsx!', 'warning');
+          return;
+        }
+        if (!parsedList || parsedList.length === 0) {
+          showToast('Không tìm thấy dòng dữ liệu giáo viên hợp lệ trong tệp tải lên!', 'error');
+          return;
+        }
+        openImportTeachersPreviewModal(file.name, parsedList);
+      } catch (err) {
+        console.error(err);
+        showToast('Có lỗi xảy ra khi đọc tệp phân công chuyên môn!', 'error');
+      }
+    }
+
+    function parseTeachersFromDocxHtml(htmlString) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlString, 'text/html');
+      const tables = Array.from(doc.querySelectorAll('table'));
+      if (tables.length === 0) return [];
+      const mainTable = tables.sort((a, b) => b.querySelectorAll('tr').length - a.querySelectorAll('tr').length)[0];
+      const rows = Array.from(mainTable.querySelectorAll('tr'));
+      const result = [];
+      rows.forEach(tr => {
+        const cells = Array.from(tr.querySelectorAll('td, th')).map(td => td.innerText.replace(/\s+/g, ' ').trim());
+        if (cells.length < 6) return;
+        const sttMatch = cells[0].match(/^\d+$/);
+        if (!sttMatch) return;
+        const name = cells[1] || '';
+        if (!name || name.toLowerCase().includes('họ và tên')) return;
+        const position = cells[2] || '';
+        const major = cells[4] || '';
+        const concurrentTask = cells[5] || '';
+        let teachingCol = cells[7] || '';
+        if (!/[6-9][ABC]/i.test(teachingCol)) {
+          const fallbackCell = cells.slice(5).find(c => /[6-9][ABC]/i.test(c));
+          if (fallbackCell) teachingCol = fallbackCell;
+        }
+        const extraNote = cells[cells.length - 1] || '';
+        const { homeroom, teaches } = parseTeachingCellText(teachingCol);
+        const dept = inferDepartmentFromMajor(major, concurrentTask, position);
+        const scope = inferScopeFromTeacherData(homeroom, teaches, position, concurrentTask, extraNote);
+        const noteParts = [];
+        if (position && position !== 'GV') noteParts.push(position);
+        if (concurrentTask) noteParts.push(concurrentTask.replace(/^-+\s*/, ''));
+        if (homeroom) noteParts.push(`GVCN ${homeroom}`);
+        if (extraNote && !/^\d/.test(extraNote)) noteParts.push(extraNote);
+        result.push({
+          id: 'GV' + String(result.length + 1).padStart(2, '0') + '_' + Math.floor(Math.random() * 1000),
+          stt: parseInt(sttMatch[0], 10), name, dept, homeroom, scope, teaches, note: noteParts.join(' - ')
+        });
+      });
+      return result;
+    }
+
+    async function parseTeachersFromExcelBuffer(arrayBuffer) {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(arrayBuffer);
+      const ws = wb.worksheets[0];
+      if (!ws) return [];
+      const result = [];
+      ws.eachRow((row) => {
+        const vals = [];
+        row.eachCell({ includeEmpty: true }, (cell, colNum) => {
+          vals[colNum - 1] = String(cell.text || cell.value || '').replace(/\s+/g, ' ').trim();
+        });
+        if (vals.length < 4 || !/^\d+$/.test(vals[0] || '')) return;
+        const name = vals[1] || '';
+        if (!name || name.toLowerCase().includes('họ và tên')) return;
+        if (vals.length <= 7) {
+          const dept = vals[2] || 'Tổ Chuyên môn';
+          const rawHr = (vals[3] || '').toUpperCase().replace('LỚP', '').trim();
+          const homeroom = ALL_CLASSES.includes(rawHr) ? rawHr : '';
+          const parsedTeach = parseTeachingCellText(vals[4] || '');
+          const finalHr = homeroom || parsedTeach.homeroom;
+          const rawScope = (vals[5] || '').toUpperCase();
+          const scope = ['C1', 'C2', 'BOTH', 'GTHL_ONLY', 'EXEMPT'].includes(rawScope)
+            ? rawScope
+            : inferScopeFromTeacherData(finalHr, parsedTeach.teaches, '', '', vals[6] || '');
+          result.push({
+            id: 'GV' + String(result.length + 1).padStart(2, '0') + '_' + Math.floor(Math.random() * 1000),
+            stt: parseInt(vals[0], 10), name, dept, homeroom: finalHr, scope, teaches: parsedTeach.teaches, note: vals[6] || (finalHr ? `GVCN ${finalHr}` : '')
+          });
+        } else {
+          const position = vals[2] || '', major = vals[4] || '', concurrentTask = vals[5] || '', teachingCol = vals[7] || '', extraNote = vals[vals.length - 1] || '';
+          const { homeroom, teaches } = parseTeachingCellText(teachingCol);
+          result.push({
+            id: 'GV' + String(result.length + 1).padStart(2, '0') + '_' + Math.floor(Math.random() * 1000),
+            stt: parseInt(vals[0], 10), name, dept: inferDepartmentFromMajor(major, concurrentTask, position), homeroom,
+            scope: inferScopeFromTeacherData(homeroom, teaches, position, concurrentTask, extraNote), teaches,
+            note: [position !== 'GV' ? position : '', concurrentTask, homeroom ? `GVCN ${homeroom}` : ''].filter(Boolean).join(' - ')
+          });
+        }
+      });
+      return result;
+    }
+
+    function openImportTeachersPreviewModal(fileName, parsedList) {
+      pendingImportedTeachers = parsedList;
+      setModalSize('max-w-5xl');
+      document.getElementById('modal-title').textContent = `Xem trước Dữ liệu Bóc tách từ "${fileName}" (${parsedList.length} Giáo viên)`;
+      const rowsHtml = parsedList.map((t, idx) => `
+        <tr class="border-b border-slate-200 hover:bg-slate-50">
+          <td class="py-2 px-2 text-center font-semibold text-slate-500">${idx + 1}</td>
+          <td class="py-2 px-2.5 font-bold text-slate-800">${escapeHtml(t.name)}</td>
+          <td class="py-2 px-2.5 text-slate-600">${escapeHtml(t.dept)}</td>
+          <td class="py-2 px-2 text-center">${t.homeroom ? `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded">${t.homeroom}</span>` : '—'}</td>
+          <td class="py-2 px-2.5">${t.teaches.map(m => `<span class="inline-block px-1.5 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded mr-1 mb-0.5 text-[11px]"><strong>${escapeHtml(m.subject)}:</strong> ${m.classes.join(', ')}</span>`).join('') || '<span class="text-slate-400 italic">Không có</span>'}</td>
+          <td class="py-2 px-2 text-center font-bold text-blue-700">${t.scope}</td>
+        </tr>
+      `).join('');
+      document.getElementById('modal-body').innerHTML = `
+        <div class="space-y-3">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">Hệ thống đã bóc tách tự động <strong>Họ tên, Chuyên môn/Tổ, Lớp chủ nhiệm, Môn & Lớp THCS đang dạy</strong> và suy luận <strong>Phạm vi cụm coi thi</strong>.</div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[52vh]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-100 text-slate-700 font-bold sticky top-0">
+                <tr><th class="py-2.5 px-2 text-center">TT</th><th class="py-2.5 px-2.5">Họ và tên Giáo viên</th><th class="py-2.5 px-2.5">Chuyên môn / Tổ</th><th class="py-2.5 px-2 text-center">Lớp CN</th><th class="py-2.5 px-2.5">Môn & Lớp đang dạy</th><th class="py-2.5 px-2 text-center">Phạm vi</th></tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      document.getElementById('modal-footer').innerHTML = `
+        <button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-200 rounded-xl">Hủy bỏ</button>
+        <button onclick="confirmApplyImportedTeachers()" class="px-5 py-2 text-xs font-bold text-white bg-emerald-600 rounded-xl flex items-center gap-1.5"><span>Áp dụng ${parsedList.length} Giáo viên</span></button>
+      `;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function confirmApplyImportedTeachers() {
+      if (!pendingImportedTeachers || pendingImportedTeachers.length === 0) return;
+      teachers = pendingImportedTeachers.map((t, idx) => ({ ...t, id: 'GV' + String(idx + 1).padStart(2, '0'), stt: idx + 1 }));
+      pendingImportedTeachers = [];
+      saveData(true); closeModal(); refreshAllUI();
+      showToast(`Đã cập nhật thành công ${teachers.length} giáo viên!`, 'success');
+    }
+
+    function openDownloadTemplateModal() {
+      setModalSize('max-w-lg');
+      document.getElementById('modal-title').textContent = 'Tải Tệp Mẫu Nhập Liệu Danh Sách Giáo Viên';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="space-y-3 text-xs text-slate-600">
+          <div class="grid grid-cols-1 gap-2.5 pt-1">
+            <button onclick="downloadWordTemplate()" class="p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-left transition flex items-center justify-between">
+              <div><div class="font-bold text-blue-900 text-sm">1. Mẫu Word Bảng Phân Công Chuyên Môn (.docx)</div><div class="text-[11px] text-blue-700 mt-0.5">Chuẩn mẫu 10 cột của Trường TH&THCS Chư Đăng Ya.</div></div>
+              <i data-lucide="file-text" class="w-6 h-6 text-blue-600 shrink-0"></i>
+            </button>
+            <button onclick="downloadExcelTemplate()" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-left transition flex items-center justify-between">
+              <div><div class="font-bold text-emerald-900 text-sm">2. Mẫu Excel Danh Sách Nhân Sự & Ràng Buộc (.xlsx)</div><div class="text-[11px] text-emerald-700 mt-0.5">Bảng tính gọn nhẹ gồm các cột chuẩn A4 ngang.</div></div>
+              <i data-lucide="file-spreadsheet" class="w-6 h-6 text-emerald-600 shrink-0"></i>
+            </button>
+          </div>
+        </div>
+      `;
+      document.getElementById('modal-footer').innerHTML = `<button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-200 rounded-xl">Đóng</button>`;
+      document.getElementById('custom-modal').classList.remove('hidden');
+      document.getElementById('custom-modal').classList.add('flex');
+      lucide.createIcons();
+    }
+
+    async function downloadWordTemplate() {
+      if (typeof docx === 'undefined') { showToast('Đang tải thư viện xuất Word...', 'warning'); return; }
+      const { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType, AlignmentType, TextRun } = docx;
+      const makeCell = (text, bold = false, align = AlignmentType.LEFT) => new TableCell({
+        children: [new Paragraph({ alignment: align, children: [new TextRun({ text: String(text || ''), bold, font: 'Times New Roman', size: 22 })] })]
+      });
+      const headerRow = new TableRow({
+        children: ['TT', 'Họ và tên', 'Chức vụ', 'Hệ số lương', 'Chuyên ngành đào tạo', 'Nhiệm vụ kiêm nhiệm', 'Số tiết KN', 'Dạy môn gì? Lớp nào?', 'Số tiết GD', 'Ghi chú']
+          .map(h => makeCell(h, true, AlignmentType.CENTER))
+      });
+      const dataRows = teachers.map((t, idx) => {
+        const teachParts = (t.teaches || []).map(m => `${m.subject} ${m.classes.join(',')}`);
+        if (t.homeroom) teachParts.push(`C.Nhiệm ${t.homeroom}(4)`);
+        const majorMatch = (t.dept || '').match(/\(([^)]+)\)/);
+        return new TableRow({
+          children: [
+            makeCell(String(idx + 1).padStart(2, '0'), false, AlignmentType.CENTER),
+            makeCell(t.name, true),
+            makeCell(t.scope === 'GTHL_ONLY' ? 'HT' : 'GV', false, AlignmentType.CENTER),
+            makeCell('', false, AlignmentType.CENTER),
+            makeCell(majorMatch ? majorMatch[1] : (t.dept || '')),
+            makeCell(t.note || ''),
+            makeCell('', false, AlignmentType.CENTER),
+            makeCell(teachParts.join('; ')),
+            makeCell('', false, AlignmentType.CENTER),
+            makeCell('')
+          ]
+        });
+      });
+      const doc = new Document({
+        sections: [{
+          properties: { page: { size: { orientation: 'landscape' } } },
+          children: [
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'BẢNG PHÂN CÔNG CHUYÊN MÔN HKI NĂM HỌC: 2026 – 2027', bold: true, font: 'Times New Roman', size: 28 })] }),
+            new Paragraph({ text: '' }),
+            new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [headerRow, ...dataRows] })
+          ]
+        }]
+      });
+      const blob = await Packer.toBlob(doc);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'Mau_Phan_Cong_Chuyen_Mon_THCS_ChuDangYa.docx';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      closeModal(); showToast('Đã tải file Word mẫu (.docx) thành công!', 'success');
+    }
+
+    async function downloadExcelTemplate() {
+      if (typeof ExcelJS === 'undefined') { showToast('Đang tải thư viện ExcelJS...', 'warning'); return; }
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Danh_Sach_GV');
+      ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true };
+      ws.margins = { top: 0.65, bottom: 0.65, left: 0.45, right: 0.45, header: 0.3, footer: 0.3 };
+
+      ws.mergeCells('A1:G1');
+      ws.getCell('A1').value = 'MẪU NHẬP LIỆU DANH SÁCH NHÂN SỰ & RÀNG BUỘC GIẢNG DẠY (TRƯỜNG TH&THCS CHƯ ĐĂNG YA)';
+      ws.getCell('A1').font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FF1E3A8A' } };
+      ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getRow(1).height = 28;
+
+      const headers = ['TT', 'Họ và tên Giáo viên', 'Chuyên môn / Tổ', 'Lớp CN', 'Môn & Lớp đang dạy (Cấm coi trùng)', 'Phạm vi Cụm (C1/C2/BOTH/GTHL_ONLY/EXEMPT)', 'Ghi chú'];
+      const hRow = ws.getRow(3);
+      headers.forEach((h, i) => {
+        const c = hRow.getCell(i + 1); c.value = h;
+        c.font = { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+        c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        c.border = { top: { style: 'medium', color: { argb: 'FF0F172A' } }, left: { style: 'thin', color: { argb: 'FFFFFFFF' } }, bottom: { style: 'medium', color: { argb: 'FF0F172A' } }, right: { style: 'thin', color: { argb: 'FFFFFFFF' } } };
+      });
+      hRow.height = 30;
+
+      teachers.forEach((t, idx) => {
+        const r = ws.getRow(4 + idx);
+        const teachStr = (t.teaches || []).map(m => `${m.subject} ${m.classes.join(',')}`).join('; ');
+        [idx + 1, t.name, t.dept, t.homeroom || '', teachStr, t.scope, t.note || ''].forEach((v, i) => {
+          const c = r.getCell(i + 1); c.value = v;
+          c.font = { name: 'Times New Roman', size: 11 };
+          c.alignment = { horizontal: [0, 3, 5].includes(i) ? 'center' : 'left', vertical: 'middle', wrapText: true };
+          c.border = { top: { style: 'thin', color: { argb: 'FF64748B' } }, left: { style: 'thin', color: { argb: 'FF64748B' } }, bottom: { style: 'thin', color: { argb: 'FF64748B' } }, right: { style: 'thin', color: { argb: 'FF64748B' } } };
+        });
+        r.height = 24;
+      });
+
+      const lastRowIdx = 4 + teachers.length - 1;
+      ws.mergeCells(lastRowIdx + 2, 5, lastRowIdx + 2, 7);
+      const dCell = ws.getCell(lastRowIdx + 2, 5);
+      dCell.value = '......................Ngày.............tháng............năm ............';
+      dCell.font = { name: 'Times New Roman', size: 11, italic: true };
+      dCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.mergeCells(lastRowIdx + 3, 5, lastRowIdx + 3, 7);
+      const sCell = ws.getCell(lastRowIdx + 3, 5);
+      sCell.value = 'Hiệu trưởng';
+      sCell.font = { name: 'Times New Roman', size: 12, bold: true };
+      sCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.columns = [{ width: 6 }, { width: 25 }, { width: 24 }, { width: 12 }, { width: 42 }, { width: 22 }, { width: 32 }];
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'Mau_Nhap_Lieu_Nhan_Su_Coi_Thi_THCS.xlsx';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      closeModal(); showToast('Đã tải file Excel mẫu (.xlsx) thành công!', 'success');
+    }
+
+    // ==================== THUẬT TOÁN PHÂN CÔNG & THỐNG KÊ ====================
+    function getTeacherStatsMap(currentSchedule) {
+      const stats = {};
+      teachers.forEach(t => stats[t.id] = { teacher: t, roomShifts: 0, hlShifts: 0, totalShifts: 0, totalMinutes: 0, dayRooms: {}, sessionClusters: {}, details: [] });
+      exams.forEach(ex => {
+        const exData = currentSchedule[ex.id];
+        if (!exData) return;
+        ['C1', 'C2'].forEach(cId => {
+          const cData = exData[cId];
+          if (!cData) return;
+          const reg = (gvId) => {
+            const sKey = `${ex.date}__${ex.session}`;
+            if (!stats[gvId].sessionClusters[sKey]) stats[gvId].sessionClusters[sKey] = new Set();
+            stats[gvId].sessionClusters[sKey].add(cId);
+          };
+          Object.entries(cData.rooms || {}).forEach(([roomClass, slots]) => {
+            ['gt1', 'gt2'].forEach((role, rIdx) => {
+              const gvId = slots[role];
+              if (gvId && stats[gvId]) {
+                stats[gvId].roomShifts++; stats[gvId].totalShifts++; stats[gvId].totalMinutes += (parseInt(ex.duration) || 0);
+                if (!stats[gvId].dayRooms[ex.date]) stats[gvId].dayRooms[ex.date] = new Set();
+                stats[gvId].dayRooms[ex.date].add(roomClass);
+                reg(gvId);
+                stats[gvId].details.push({ date: ex.date, session: ex.session, shift: ex.shift, subject: ex.subject, cluster: CLUSTERS[cId].name, room: roomClass, role: rIdx === 0 ? 'GT1' : 'GT2', duration: ex.duration, timeRange: `${ex.startTime}-${ex.endTime}` });
+              }
+            });
+          });
+          if (cData.gthl && stats[cData.gthl]) {
+            const gvId = cData.gthl;
+            stats[gvId].hlShifts++; stats[gvId].totalShifts++; stats[gvId].totalMinutes += (parseInt(ex.duration) || 0);
+            reg(gvId);
+            stats[gvId].details.push({ date: ex.date, session: ex.session, shift: ex.shift, subject: ex.subject, cluster: CLUSTERS[cId].name, room: 'Hành lang', role: 'GTHL', duration: ex.duration, timeRange: `${ex.startTime}-${ex.endTime}` });
+          }
+        });
+      });
+      return stats;
+    }
+
+    function checkTeacherEligibility(teacher, exam, clusterId, roomClass, isGTHL, assignedInThisExamSet, statsMap, rules) {
+      if (assignedInThisExamSet.has(teacher.id)) return { ok: false };
+      if (teacher.scope === 'EXEMPT') return { ok: false };
+      if (!isGTHL && teacher.scope === 'GTHL_ONLY') return { ok: false };
+      if (rules.singleClusterSession) {
+        const seen = statsMap[teacher.id]?.sessionClusters[`${exam.date}__${exam.session}`];
+        if (seen && [...seen].some(c => c !== clusterId)) return { ok: false };
+      }
+      if (rules.clusterStrict) {
+        if (teacher.scope === 'C1' && clusterId !== 'C1') return { ok: false };
+        if (teacher.scope === 'C2' && clusterId !== 'C2') return { ok: false };
+      }
+      if (!isGTHL && rules.noHomeroom && teacher.homeroom === roomClass) return { ok: false };
+      if (!isGTHL && rules.noSubject) {
+        const sub = normalizeSubjectName(exam.subject).toLowerCase();
+        if (teacher.teaches.some(m => normalizeSubjectName(m.subject).toLowerCase() === sub && m.classes.includes(roomClass))) return { ok: false };
+      }
+      if (!isGTHL && rules.noRepeatRoom && statsMap[teacher.id]?.dayRooms[exam.date]?.has(roomClass)) return { ok: false };
+      return { ok: true };
+    }
+
+    function runAutoSchedule(silent = false) {
+      const rules = {
+        noSubject: document.getElementById('rule-no-subject')?.checked ?? true,
+        noHomeroom: document.getElementById('rule-no-homeroom')?.checked ?? true,
+        noRepeatRoom: document.getElementById('rule-no-repeat-room')?.checked ?? true,
+        singleClusterSession: document.getElementById('rule-single-cluster-session')?.checked ?? true,
+        clusterStrict: document.getElementById('rule-cluster-strict')?.checked ?? true,
+        skipGTHL: document.getElementById('rule-skip-gthl')?.checked ?? true
+      };
+      const newSchedule = {};
+      exams.forEach(ex => {
+        newSchedule[ex.id] = { C1: { rooms: {}, gthl: '' }, C2: { rooms: {}, gthl: '' } };
+        ['C1', 'C2'].forEach(cId => CLUSTERS[cId].rooms.forEach(rc => { if (ex.grades.includes(parseInt(rc.charAt(0)))) newSchedule[ex.id][cId].rooms[rc] = { gt1: '', gt2: '' }; }));
+      });
+      exams.forEach(ex => {
+        const assigned = new Set();
+        const statsMap = getTeacherStatsMap(newSchedule);
+        ['C1', 'C2'].forEach(cId => {
+          Object.keys(newSchedule[ex.id][cId].rooms).forEach(rc => {
+            ['gt1', 'gt2'].forEach(role => {
+              const cands = teachers.filter(t => checkTeacherEligibility(t, ex, cId, rc, false, assigned, statsMap, rules).ok);
+              if (cands.length > 0) {
+                cands.sort((a, b) => (statsMap[a.id].totalMinutes - statsMap[b.id].totalMinutes) || (a.scope === cId ? -1 : 1));
+                const chosen = cands[0];
+                newSchedule[ex.id][cId].rooms[rc][role] = chosen.id;
+                assigned.add(chosen.id);
+                statsMap[chosen.id].totalMinutes += (parseInt(ex.duration) || 0);
+                const sKey = `${ex.date}__${ex.session}`;
+                if (!statsMap[chosen.id].sessionClusters[sKey]) statsMap[chosen.id].sessionClusters[sKey] = new Set();
+                statsMap[chosen.id].sessionClusters[sKey].add(cId);
+              }
+            });
+          });
+          const rooms = Object.keys(newSchedule[ex.id][cId].rooms);
+          if (rooms.length > 0 && !(rules.skipGTHL && rooms.some(rc => !newSchedule[ex.id][cId].rooms[rc].gt1 || !newSchedule[ex.id][cId].rooms[rc].gt2))) {
+            const hlCands = teachers.filter(t => checkTeacherEligibility(t, ex, cId, null, true, assigned, statsMap, rules).ok);
+            if (hlCands.length > 0) {
+              hlCands.sort((a, b) => (a.scope === 'GTHL_ONLY' ? -1 : 1) || (statsMap[a.id].totalMinutes - statsMap[b.id].totalMinutes));
+              newSchedule[ex.id][cId].gthl = hlCands[0].id;
+              assigned.add(hlCands[0].id);
+            }
+          }
+        });
+      });
+      schedule = newSchedule;
+      saveData();
+      renderScheduleTables();
+      renderStatistics();
+      if (!silent) showToast('Đã phân công tự động thành công!', 'success');
+    }
+
+    function clearSchedule() {
+      exams.forEach(ex => {
+        schedule[ex.id] = { C1: { rooms: {}, gthl: '' }, C2: { rooms: {}, gthl: '' } };
+        ['C1', 'C2'].forEach(cId => CLUSTERS[cId].rooms.forEach(rc => { if (ex.grades.includes(parseInt(rc.charAt(0)))) schedule[ex.id][cId].rooms[rc] = { gt1: '', gt2: '' }; }));
+      });
+      saveData(); renderScheduleTables(); renderStatistics();
+    }
+
+    function populateFilters() {
+      const daySelect = document.getElementById('filter-day');
+      const curDay = daySelect.value;
+      const dates = [...new Set(exams.map(e => e.date))];
+      daySelect.innerHTML = `<option value="ALL">Tất cả (${dates.length} ngày)</option>` + dates.map(d => `<option value="${d}" ${curDay === d ? 'selected' : ''}>${formatDateVN(d)}</option>`).join('');
+
+      const hl = document.getElementById('highlight-teacher');
+      const curGv = hl.value;
+      const nameMap = buildTeacherDisplayNameMap(teachers, useShortNames);
+      hl.innerHTML = `<option value="">-- Tất cả (Mỗi GV 1 màu) --</option>` + teachers.map(t => `<option value="${t.id}" ${curGv === t.id ? 'selected' : ''}>${escapeHtml(nameMap[t.id] || t.name)}</option>`).join('');
+    }
+
+    function renderScheduleTables() {
+      const filterDay = document.getElementById('filter-day')?.value || 'ALL';
+      const filterCluster = document.getElementById('filter-cluster')?.value || 'ALL';
+      const highlightGv = document.getElementById('highlight-teacher')?.value || '';
+      document.getElementById('section-cluster-1').style.display = (filterCluster === 'ALL' || filterCluster === 'C1') ? 'block' : 'none';
+      document.getElementById('section-cluster-2').style.display = (filterCluster === 'ALL' || filterCluster === 'C2') ? 'block' : 'none';
+      const visibleExams = exams.filter(ex => filterDay === 'ALL' || ex.date === filterDay);
+      const statsMap = getTeacherStatsMap(schedule);
+      const nameMap = buildTeacherDisplayNameMap(teachers, useShortNames);
+      renderSingleClusterTable('C1', 'tbody-cluster-1', visibleExams, highlightGv, statsMap, nameMap);
+      renderSingleClusterTable('C2', 'tbody-cluster-2', visibleExams, highlightGv, statsMap, nameMap);
+    }
+
+    function renderSingleClusterTable(clusterId, tbodyId, visibleExams, highlightGv, statsMap, nameMap) {
+      const tbody = document.getElementById(tbodyId);
+      const clusterRooms = CLUSTERS[clusterId].rooms;
+      const singleClusterSession = document.getElementById('rule-single-cluster-session')?.checked ?? true;
+      tbody.innerHTML = visibleExams.map(ex => {
+        const cData = schedule[ex.id]?.[clusterId] || { rooms: {}, gthl: '' };
+        const roomCellsHtml = clusterRooms.map(rc => {
+          if (!ex.grades.includes(parseInt(rc.charAt(0)))) return `<td class="py-2.5 px-2 border-r bg-slate-100/70 text-center text-slate-400 italic text-[11px]">Không thi</td>`;
+          const slots = cData.rooms[rc] || { gt1: '', gt2: '' };
+          return `<td class="py-2 px-2 border-r space-y-1.5">${buildTeacherSelect(ex, clusterId, rc, 'gt1', slots.gt1, highlightGv, statsMap, singleClusterSession, nameMap)}${buildTeacherSelect(ex, clusterId, rc, 'gt2', slots.gt2, highlightGv, statsMap, singleClusterSession, nameMap)}</td>`;
+        }).join('');
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-2 px-2 border-r"><input type="text" value="${formatDateVN(ex.date)}" placeholder="dd/mm/yyyy" maxlength="10" onchange="handleInlineDateVNChange('${ex.id}',this)" class="w-full text-[11px] font-semibold text-center border rounded-lg px-1.5 py-1 bg-white"></td>
+            <td class="py-2 px-2 border-r"><select onchange="updateExamInline('${ex.id}','session',this.value)" class="w-full text-[11px] font-bold border rounded-lg px-2 py-1"><option ${ex.session==='Sáng'?'selected':''}>Sáng</option><option ${ex.session==='Chiều'?'selected':''}>Chiều</option></select></td>
+            <td class="py-2 px-2 border-r"><select onchange="updateExamInline('${ex.id}','shift',this.value)" class="w-full text-[11px] font-bold border rounded-lg px-1.5 py-1"><option ${ex.shift==='Ca 1'?'selected':''}>Ca 1</option><option ${ex.shift==='Ca 2'?'selected':''}>Ca 2</option><option ${ex.shift==='Ca 3'?'selected':''}>Ca 3</option></select></td>
+            <td class="py-2 px-2 border-r"><select onchange="updateExamInline('${ex.id}','subject',this.value)" class="w-full text-[11px] font-bold border rounded-lg px-1.5 py-1">${subjectsList.map(s=>`<option ${ex.subject===s?'selected':''}>${escapeHtml(s)}</option>`).join('')}</select></td>
+            <td class="py-2 px-2 border-r text-center"><input type="number" value="${ex.duration}" onchange="updateExamInline('${ex.id}','duration',this.value)" class="w-12 text-center text-[11px] font-bold border rounded-lg py-0.5"></td>
+            <td class="py-2 px-2 border-r text-center font-bold text-[11px]">${ex.startTime}</td>
+            <td class="py-2 px-2 border-r text-center font-bold text-[11px]">${ex.endTime}</td>
+            ${roomCellsHtml}
+            <td class="py-2 px-2 bg-amber-50/30">${buildTeacherSelect(ex, clusterId, 'HL', 'gthl', cData.gthl, highlightGv, statsMap, singleClusterSession, nameMap)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function buildTeacherSelect(exam, clusterId, roomClass, role, selectedGvId, highlightGv, statsMap, singleClusterSession, nameMap) {
+      const colorStyle = selectedGvId ? getTeacherColorStyle(selectedGvId) : null;
+      let style = '';
+      if (selectedGvId && autoColorTeachers && colorStyle) {
+        const dim = highlightGv && selectedGvId !== highlightGv ? 'opacity:0.45;' : '';
+        style = `background-color:${colorStyle.bg};border-color:${colorStyle.border};color:${colorStyle.text};${dim}`;
+      }
+      const opts = teachers.filter(t => t.scope !== 'EXEMPT' && (role === 'gthl' || t.scope !== 'GTHL_ONLY'))
+        .map(t => `<option value="${t.id}" ${selectedGvId === t.id ? 'selected' : ''}>${escapeHtml(nameMap?.[t.id] || t.name)}</option>`).join('');
+      return `
+        <div class="flex items-center gap-1">
+          ${selectedGvId && colorStyle && autoColorTeachers ? `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${colorStyle.dot};"></span>` : ''}
+          <select onchange="manualAssignTeacher('${exam.id}','${clusterId}','${roomClass}','${role}',this.value)" style="${style}" class="w-full text-[11px] py-1 px-1.5 rounded-lg border font-semibold">
+            <option value="">-- Trống --</option>
+            ${opts}
+          </select>
+        </div>
+      `;
+    }
+
+    function manualAssignTeacher(examId, clusterId, roomClass, role, newGvId) {
+      if (!schedule[examId]) schedule[examId] = { C1: { rooms: {}, gthl: '' }, C2: { rooms: {}, gthl: '' } };
+      if (role === 'gthl') schedule[examId][clusterId].gthl = newGvId;
+      else {
+        if (!schedule[examId][clusterId].rooms[roomClass]) schedule[examId][clusterId].rooms[roomClass] = { gt1: '', gt2: '' };
+        schedule[examId][clusterId].rooms[roomClass][role] = newGvId;
+      }
+      saveData(); renderScheduleTables(); renderStatistics();
+    }
+
+    function renderStatistics() {
+      const statsMap = getTeacherStatsMap(schedule);
+      const statsList = Object.values(statsMap);
+      const nameMap = buildTeacherDisplayNameMap(teachers, useShortNames);
+      const active = statsList.filter(s => s.teacher.scope !== 'EXEMPT' && s.teacher.scope !== 'GTHL_ONLY');
+      const totalSlots = statsList.reduce((a, b) => a + b.totalShifts, 0);
+      const mins = active.map(s => s.totalMinutes);
+      const minM = mins.length ? Math.min(...mins) : 0;
+      const maxM = mins.length ? Math.max(...mins) : 0;
+      const avgM = mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length) : 0;
+
+      document.getElementById('kpi-total-slots').textContent = `${totalSlots} lượt`;
+      document.getElementById('kpi-avg-mins').textContent = `${avgM} phút`;
+      document.getElementById('kpi-avg-ca').textContent = `~ ${(totalSlots / Math.max(active.length, 1)).toFixed(1)} ca / GV`;
+      document.getElementById('kpi-minmax-mins').textContent = `${minM} – ${maxM}p`;
+
+      const chart = document.getElementById('fairness-chart');
+      chart.innerHTML = [...statsList].sort((a, b) => b.totalMinutes - a.totalMinutes).map(item => {
+        const c = getTeacherColorStyle(item.teacher.id);
+        const pct = Math.min(100, Math.round((item.totalMinutes / Math.max(maxM, 100)) * 100));
+        return `<div class="flex items-center gap-3 text-xs"><div class="w-44 truncate font-semibold">${escapeHtml(nameMap[item.teacher.id] || item.teacher.name)}</div><div class="flex-1 bg-slate-100 h-5 rounded-full overflow-hidden"><div class="h-full text-white text-[10px] font-bold flex items-center justify-end pr-2" style="width:${Math.max(pct, item.totalMinutes > 0 ? 8 : 0)}%;background-color:${c?.bar || '#2563eb'};">${item.totalMinutes ? item.totalMinutes + 'p' : ''}</div></div><div class="w-24 text-right text-slate-600">${item.totalShifts} ca</div></div>`;
+      }).join('');
+
+      document.getElementById('stats-tbody').innerHTML = statsList.map((item, idx) => {
+        const c = getTeacherColorStyle(item.teacher.id);
+        return `
+          <tr>
+            <td class="py-2.5 px-3 text-center">${idx + 1}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border font-bold" style="${c ? `background-color:${c.bg};border-color:${c.border};color:${c.text};` : ''}">${escapeHtml(nameMap[item.teacher.id] || item.teacher.name)}</span></td>
+            <td class="py-2.5 px-3">${item.teacher.scope}</td>
+            <td class="py-2.5 px-3 text-center">${item.roomShifts}</td>
+            <td class="py-2.5 px-3 text-center">${item.hlShifts}</td>
+            <td class="py-2.5 px-3 text-center font-bold">${item.totalShifts}</td>
+            <td class="py-2.5 px-3 text-center font-bold">${item.totalMinutes}p</td>
+            <td class="py-2.5 px-3 text-[11px]">${item.details.map(d => `${formatDateVN(d.date)} ${d.shift} (${d.subject}): ${d.cluster} P.${d.room} [${d.role}]`).join('; ') || '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function buildExcelStylePdfHtml() {
+      const nameMap = buildTeacherDisplayNameMap(teachers, useShortNames);
+      // Đảm bảo chỉ lấy thuần tên giáo viên, tuyệt đối không dính nhãn "Hiển thị: Tên rút gọn"
+      const getTeacherLabel = (id) => {
+        if (!id) return '';
+        const raw = nameMap[id] || teachers.find(t => t.id === id)?.name || '';
+        return String(raw).replace(/Hiển thị\s*:?\s*["“]?Tên rút gọn["”]?/gi, '').trim();
+      };
+
+      const renderBannerHtml = (title, subtitle, fontSizePt) => `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;text-align:center;margin-bottom:6px;font-family:'Times New Roman',Times,serif;">
+          <div style="width:42%;">
+            <div style="font-size:${Math.min(11, fontSizePt + 1.5)}pt;font-weight:bold;color:#1e293b;">UBND XÃ BIỂN HỒ</div>
+            <div style="font-size:${Math.min(11, fontSizePt + 1.5)}pt;font-weight:bold;text-decoration:underline;color:#1e3a8a;">TRƯỜNG TH&amp;THCS CHƯ ĐĂNG YA</div>
+          </div>
+          <div style="width:54%;">
+            <div style="font-size:${Math.min(11, fontSizePt + 1.5)}pt;font-weight:bold;color:#1e293b;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+            <div style="font-size:${Math.min(11, fontSizePt + 1.5)}pt;font-weight:bold;text-decoration:underline;color:#1e293b;">Độc lập – Tự do – Hạnh phúc</div>
+          </div>
+        </div>
+        <div style="text-align:center;margin:4px 0 8px 0;font-family:'Times New Roman',Times,serif;">
+          <div style="font-size:${Math.min(14, fontSizePt + 3.5)}pt;font-weight:bold;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">${escapeHtml(title)}</div>
+          <div style="font-size:${Math.min(10.5, fontSizePt + 1)}pt;font-style:italic;color:#334155;margin-top:2px;">${escapeHtml(subtitle)}</div>
+        </div>
+      `;
+
+      const renderSignatureHtml = (fontSizePt) => `
+        <div style="display:flex;justify-content:flex-end;margin-top:12px;page-break-inside:avoid;break-inside:avoid;font-family:'Times New Roman',Times,serif;">
+          <div style="width:38%;text-align:center;">
+            <div style="font-size:${Math.max(9.5, fontSizePt + 0.5)}pt;font-style:italic;color:#0f172a;">......................Ngày.............tháng............năm ............</div>
+            <div style="font-size:${Math.max(10.5, fontSizePt + 1.5)}pt;font-weight:bold;color:#0f172a;margin-top:4px;">Hiệu trưởng</div>
+            <div style="height:48px;"></div>
+          </div>
+        </div>
+      `;
+
+      // Tự động tính toán cỡ chữ (pt), padding và tỷ lệ độ rộng từng cột vừa khít 1 trang ngang A4 (281mm khả dụng)
+      const computeAutoFitMetrics = (colWeights, sampleRows) => {
+        const totalWeight = colWeights.reduce((a, b) => a + b, 0);
+        const colPercents = colWeights.map(w => ((w / totalWeight) * 100).toFixed(2) + '%');
+
+        // Tính độ dài chữ lớn nhất trên mỗi cột để điều chỉnh cỡ chữ tự động cho vừa chiều ngang A4
+        let maxOverflowRatio = 1.0;
+        const printableWidthMm = 280; // Khổ A4 ngang 297mm - lề trái/phải 16mm
+        colWeights.forEach((w, colIdx) => {
+          const colWidthMm = (w / totalWeight) * printableWidthMm;
+          let longestWordLen = 0;
+          let longestLineLen = 0;
+          sampleRows.forEach(row => {
+            const text = String(row[colIdx] ?? '');
+            const lines = text.split(/\r?\n/);
+            lines.forEach(line => {
+              if (line.length > longestLineLen) longestLineLen = line.length;
+              line.split(/\s+/).forEach(word => {
+                if (word.length > longestWordLen) longestWordLen = word.length;
+              });
+            });
+          });
+          // Ước lượng độ rộng ký tự trung bình tiếng Việt Times New Roman ~ 1.75mm ở 10pt
+          const neededWordMm = longestWordLen * 1.85 + 2.5;
+          const neededLineMm = (longestLineLen * 1.65 + 2.5) / 2.2; // tối đa 2 dòng/ô
+          const ratio = Math.max(neededWordMm / colWidthMm, neededLineMm / colWidthMm);
+          if (ratio > maxOverflowRatio) maxOverflowRatio = ratio;
+        });
+
+        // Điều chỉnh cỡ chữ linh hoạt trong khoảng 7.5pt -> 10.5pt tùy số phòng & độ dài tên
+        const baseScale = colWeights.length >= 18 ? 8.2 : (colWeights.length >= 16 ? 9.0 : 10.0);
+        const autoFontPt = Math.max(7.2, Math.min(10.5, Number((baseScale / Math.max(1, maxOverflowRatio * 0.92)).toFixed(1))));
+        const cellPadV = autoFontPt <= 8.0 ? 3 : 4;
+        const cellPadH = autoFontPt <= 8.0 ? 2.5 : 4;
+
+        return { colPercents, autoFontPt, cellPadV, cellPadH };
+      };
+
+      const renderClusterPdfSection = (clusterId, title, rooms, headerBgHex, zebraBgHex, addPageBreak) => {
+        const headers = [
+          'Ngày thi', 'Buổi', 'Ca', 'Môn thi', 'Thời lượng\n(phút)', 'Bắt đầu', 'Kết thúc',
+          ...rooms.flatMap(r => [`Phòng ${r}\nGT1`, `Phòng ${r}\nGT2`]),
+          'Giám thị\nHành lang'
+        ];
+
+        // Trọng số độ rộng hợp lý cho từng cột trên khổ A4 ngang
+        const colWeights = [
+          11.5, 6.8, 6.2, 11.5, 7.8, 7.2, 7.2,
+          ...rooms.flatMap(() => [15.5, 15.5]),
+          16.0
+        ];
+
+        const matrixRows = exams.map(ex => {
+          const cData = schedule[ex.id]?.[clusterId] || { rooms: {}, gthl: '' };
+          return [
+            formatDateVN(ex.date), ex.session, ex.shift, ex.subject, String(ex.duration), ex.startTime, ex.endTime,
+            ...rooms.flatMap(room => {
+              const s = cData.rooms[room] || {};
+              return [getTeacherLabel(s.gt1), getTeacherLabel(s.gt2)];
+            }),
+            getTeacherLabel(cData.gthl)
+          ];
+        });
+
+        const { colPercents, autoFontPt, cellPadV, cellPadH } = computeAutoFitMetrics(colWeights, [headers, ...matrixRows]);
+
+        const colgroupHtml = `<colgroup>${colPercents.map(p => `<col style="width:${p};">`).join('')}</colgroup>`;
+
+        const thHtml = headers.map((h) => `
+          <th style="background-color:#${headerBgHex};color:#ffffff;font-weight:bold;text-align:center;border:1px solid #0f172a !important;padding:${cellPadV + 1}px ${cellPadH}px;font-size:${autoFontPt}pt;line-height:1.2;">${escapeHtml(h).replace(/\n/g, '<br>')}</th>
+        `).join('');
+
+        const rowsHtml = exams.map((ex, idx) => {
+          const cData = schedule[ex.id]?.[clusterId] || { rooms: {}, gthl: '' };
+          const values = matrixRows[idx];
+
+          const gvIds = [
+            null, null, null, null, null, null, null,
+            ...rooms.flatMap(room => {
+              const s = cData.rooms[room] || {};
+              return [s.gt1 || null, s.gt2 || null];
+            }),
+            cData.gthl || null
+          ];
+
+          const isEvenRow = idx % 2 === 1;
+          const tdsHtml = values.map((val, i) => {
+            let bg = '#ffffff';
+            let color = '#0f172a';
+            let bold = (i === 0 || i === 3);
+            const align = i < 7 ? 'center' : 'left';
+
+            if (isEvenRow && i < 7) {
+              bg = `#${zebraBgHex}`;
+            } else if (i === values.length - 1) {
+              bg = '#fffbeb';
+            }
+
+            const gvId = gvIds[i];
+            if (autoColorTeachers && gvId) {
+              const pal = getTeacherColorStyle(gvId);
+              if (pal) {
+                bg = `#${pal.hexBg}`;
+                color = `#${pal.hexText}`;
+                bold = true;
+              }
+            }
+
+            return `<td style="background-color:${bg};color:${color};font-weight:${bold ? 'bold' : 'normal'};text-align:${align};border:1px solid #334155 !important;padding:${cellPadV}px ${cellPadH}px;font-size:${autoFontPt}pt;line-height:1.22;">${escapeHtml(val)}</td>`;
+          }).join('');
+
+          return `<tr>${tdsHtml}</tr>`;
+        }).join('');
+
+        return `
+          <div class="pdf-sheet-section ${addPageBreak ? 'pdf-page-break' : ''}">
+            ${renderBannerHtml(title, `Năm học 2026 – 2027 • Nghỉ giữa ca: ${breakMinutes} phút`, autoFontPt)}
+            <table class="pdf-table">
+              ${colgroupHtml}
+              <thead><tr>${thHtml}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            ${renderSignatureHtml(autoFontPt)}
+          </div>
+        `;
+      };
+
+      const renderStatsPdfSection = () => {
+        const statHeaders = ['TT', 'Họ và tên Giáo viên', 'Tổ chuyên môn', 'Phạm vi', 'Ca phòng', 'Ca HL', 'Tổng ca', 'Tổng phút', 'Chi tiết lịch phân công'];
+        const colWeights = [4.5, 19.5, 17.5, 9.5, 7.5, 7.0, 7.5, 8.5, 48.5];
+
+        const statsMap = getTeacherStatsMap(schedule);
+        const statEntries = Object.values(statsMap);
+
+        const matrixRows = statEntries.map((item, idx) => {
+          const t = item.teacher;
+          const detailStr = item.details.map(d => `${formatDateVN(d.date)} ${d.shift} (${d.subject}): ${d.cluster} P.${d.room} [${d.role}]`).join('; ');
+          return [String(idx + 1), getTeacherLabel(t.id), t.dept, t.scope, String(item.roomShifts), String(item.hlShifts), String(item.totalShifts), String(item.totalMinutes), detailStr];
+        });
+
+        const { colPercents, autoFontPt, cellPadV, cellPadH } = computeAutoFitMetrics(colWeights, [statHeaders, ...matrixRows]);
+        const statsFontPt = Math.max(8.0, Math.min(9.5, autoFontPt));
+        const colgroupHtml = `<colgroup>${colPercents.map(p => `<col style="width:${p};">`).join('')}</colgroup>`;
+
+        const thHtml = statHeaders.map(h => `
+          <th style="background-color:#0f766e;color:#ffffff;font-weight:bold;text-align:center;border:1px solid #0f172a !important;padding:${cellPadV + 1}px ${cellPadH}px;font-size:${statsFontPt}pt;line-height:1.2;">${escapeHtml(h)}</th>
+        `).join('');
+
+        const rowsHtml = statEntries.map((item, idx) => {
+          const t = item.teacher;
+          const vals = matrixRows[idx];
+          const isEvenRow = idx % 2 === 1;
+
+          const tdsHtml = vals.map((v, i) => {
+            let bg = isEvenRow ? '#f0fdfa' : '#ffffff';
+            let color = '#0f172a';
+            let bold = [0, 6, 7].includes(i);
+            const align = [0, 3, 4, 5, 6, 7].includes(i) ? 'center' : 'left';
+
+            if (i === 1 && autoColorTeachers) {
+              const pal = getTeacherColorStyle(t.id);
+              if (pal) {
+                bg = `#${pal.hexBg}`;
+                color = `#${pal.hexText}`;
+                bold = true;
+              }
+            }
+
+            return `<td style="background-color:${bg};color:${color};font-weight:${bold ? 'bold' : 'normal'};text-align:${align};border:1px solid #334155 !important;padding:${cellPadV}px ${cellPadH}px;font-size:${statsFontPt}pt;line-height:1.22;">${escapeHtml(v)}</td>`;
+          }).join('');
+
+          return `<tr>${tdsHtml}</tr>`;
+        }).join('');
+
+        return `
+          <div class="pdf-sheet-section pdf-page-break">
+            ${renderBannerHtml('BẢNG TỔNG HỢP ĐỊNH MỨC & LỊCH COI THI GIÁO VIÊN', 'Năm học 2026 – 2027 • Trường TH&THCS Chư Đăng Ya', statsFontPt)}
+            <table class="pdf-table">
+              ${colgroupHtml}
+              <thead><tr>${thHtml}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            ${renderSignatureHtml(statsFontPt)}
+          </div>
+        `;
+      };
+
+      return (
+        renderClusterPdfSection('C1', 'BẢNG PHÂN CÔNG COI THI CỤM 1 (04 PHÒNG)', CLUSTERS.C1.rooms, '1e3a8a', 'f1f5f9', false) +
+        renderClusterPdfSection('C2', 'BẢNG PHÂN CÔNG COI THI CỤM 2 (05 PHÒNG)', CLUSTERS.C2.rooms, '3730a3', 'eef2ff', true) +
+        renderStatsPdfSection()
+      );
+    }
+
+    function printSchedule() {
+      const pdfContainer = document.getElementById('excel-pdf-print-view');
+      if (pdfContainer) {
+        pdfContainer.innerHTML = buildExcelStylePdfHtml();
+      }
+      setTimeout(() => {
+        window.print();
+      }, 200);
+    }
+
+    async function exportToExcel() {
+      if (typeof ExcelJS === 'undefined') {
+        showToast('Đang tải thư viện ExcelJS, vui lòng thử lại!', 'warning');
+        return;
+      }
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Trần Trọng Nghĩa - Ver 1 (Trường TH&THCS Chư Đăng Ya)';
+      wb.created = new Date();
+      const nameMap = buildTeacherDisplayNameMap(teachers, useShortNames);
+
+      // Font chữ chuẩn Tiếng Việt Unicode (Times New Roman)
+      const VN_FONT = 'Times New Roman';
+
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FF475569' } },
+        left: { style: 'thin', color: { argb: 'FF475569' } },
+        bottom: { style: 'thin', color: { argb: 'FF475569' } },
+        right: { style: 'thin', color: { argb: 'FF475569' } }
+      };
+
+      // Cấu hình trang in A4 nằm ngang, vừa khít chiều ngang 1 trang, căn lề trên/dưới/trái/phải chuẩn hành chính
+      const applyPageSetup = (ws, fitCols = 1, repeatHeaderRow = 7) => {
+        ws.pageSetup = {
+          paperSize: 9, // A4 (210mm x 297mm)
+          orientation: 'landscape', // Khổ giấy A4 nằm ngang
+          fitToPage: true,
+          fitToWidth: fitCols,
+          fitToHeight: 0, // Tự động ngắt trang theo chiều cao nội dung
+          horizontalCentered: true,
+          verticalCentered: false,
+          printTitlesRow: `${repeatHeaderRow}:${repeatHeaderRow}`
+        };
+        ws.margins = {
+          top: 0.65,    // Lề trên (~1.65 cm)
+          bottom: 0.65, // Lề dưới (~1.65 cm)
+          left: 0.40,   // Lề trái (~1.02 cm)
+          right: 0.40,  // Lề phải (~1.02 cm)
+          header: 0.25,
+          footer: 0.25
+        };
+        ws.views = [{ showGridLines: true }];
+      };
+
+      // Quốc hiệu, tiêu ngữ & Tiêu đề trang trí đầu trang
+      const styleHeaderBanner = (ws, title, subtitle, colCount) => {
+        const leftSpan = Math.max(2, Math.floor(colCount * 0.42));
+        const rightStart = leftSpan + 1;
+
+        // Dòng 1: Cơ quan chủ quản & Quốc hiệu
+        ws.mergeCells(1, 1, 1, leftSpan);
+        const orgTop = ws.getCell(1, 1);
+        orgTop.value = 'UBND XÃ BIỂN HỒ';
+        orgTop.font = { name: VN_FONT, size: 11, bold: true, color: { argb: 'FF1E293B' } };
+        orgTop.alignment = { horizontal: 'center', vertical: 'middle' };
+
+        ws.mergeCells(1, rightStart, 1, colCount);
+        const natTop = ws.getCell(1, rightStart);
+        natTop.value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
+        natTop.font = { name: VN_FONT, size: 11, bold: true, color: { argb: 'FF1E293B' } };
+        natTop.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(1).height = 20;
+
+        // Dòng 2: Tên trường & Tiêu ngữ
+        ws.mergeCells(2, 1, 2, leftSpan);
+        const orgSub = ws.getCell(2, 1);
+        orgSub.value = 'TRƯỜNG TH&THCS CHƯ ĐĂNG YA';
+        orgSub.font = { name: VN_FONT, size: 11, bold: true, underline: true, color: { argb: 'FF1E3A8A' } };
+        orgSub.alignment = { horizontal: 'center', vertical: 'middle' };
+
+        ws.mergeCells(2, rightStart, 2, colCount);
+        const natSub = ws.getCell(2, rightStart);
+        natSub.value = 'Độc lập – Tự do – Hạnh phúc';
+        natSub.font = { name: VN_FONT, size: 11, bold: true, underline: true, color: { argb: 'FF1E293B' } };
+        natSub.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(2).height = 22;
+
+        // Dòng 3: Đường kẻ trang trí phân cách nhẹ
+        ws.getRow(3).height = 8;
+
+        // Dòng 4: Tiêu đề chính của bảng (nền trang trí nhẹ & chữ đậm nổi bật)
+        ws.mergeCells(4, 1, 4, colCount);
+        const cTitle = ws.getCell(4, 1);
+        cTitle.value = title;
+        cTitle.font = { name: VN_FONT, size: 14, bold: true, color: { argb: 'FF0F172A' } };
+        cTitle.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(4).height = 28;
+
+        // Dòng 5: Phụ đề / Năm học (tuyệt đối không chèn nhãn "Hiển thị: Tên rút gọn")
+        ws.mergeCells(5, 1, 5, colCount);
+        const cSub = ws.getCell(5, 1);
+        cSub.value = subtitle;
+        cSub.font = { name: VN_FONT, size: 11, italic: true, color: { argb: 'FF334155' } };
+        cSub.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(5).height = 22;
+
+        // Dòng 6: Khoảng cách trước bảng
+        ws.getRow(6).height = 8;
+      };
+
+      const styleTableHeader = (row, headerBgHex = '1E3A8A', fontSize = 10.5) => {
+        row.height = 36;
+        row.eachCell(cell => {
+          cell.font = { name: VN_FONT, size: fontSize, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + headerBgHex } };
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+          cell.border = {
+            top: { style: 'medium', color: { argb: 'FF0F172A' } },
+            left: { style: 'thin', color: { argb: 'FFFFFFFF' } },
+            bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
+            right: { style: 'thin', color: { argb: 'FFFFFFFF' } }
+          };
+        });
+      };
+
+      // Chân trang ký duyệt góc phải cuối mỗi bảng
+      const appendSignatureFooter = (ws, lastTableRowIdx, colCount) => {
+        const spacerRowIdx = lastTableRowIdx + 1;
+        ws.getRow(spacerRowIdx).height = 14;
+
+        // Xác định vùng cột góc phải (khoảng 36% bề ngang bên phải, tối thiểu 3 cột)
+        const sigSpan = Math.min(colCount, Math.max(3, Math.ceil(colCount * 0.36)));
+        const startCol = Math.max(1, colCount - sigSpan + 1);
+
+        const dateRowIdx = lastTableRowIdx + 2;
+        ws.mergeCells(dateRowIdx, startCol, dateRowIdx, colCount);
+        const dateCell = ws.getCell(dateRowIdx, startCol);
+        dateCell.value = '......................Ngày.............tháng............năm ............';
+        dateCell.font = { name: VN_FONT, size: 11, italic: true, color: { argb: 'FF0F172A' } };
+        dateCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(dateRowIdx).height = 22;
+
+        const titleRowIdx = lastTableRowIdx + 3;
+        ws.mergeCells(titleRowIdx, startCol, titleRowIdx, colCount);
+        const titleCell = ws.getCell(titleRowIdx, startCol);
+        titleCell.value = 'Hiệu trưởng';
+        titleCell.font = { name: VN_FONT, size: 12, bold: true, color: { argb: 'FF0F172A' } };
+        titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(titleRowIdx).height = 24;
+
+        // Khoảng trống để ký tên & đóng dấu
+        ws.getRow(lastTableRowIdx + 4).height = 52;
+      };
+
+      // Chỉ lấy thuần họ tên hoặc tên rút gọn của GV, loại bỏ hoàn toàn tiền tố "Hiển thị: Tên rút gọn" nếu có
+      const getTeacherLabel = (id) => {
+        if (!id) return '';
+        const raw = nameMap[id] || teachers.find(t => t.id === id)?.name || '';
+        return String(raw).replace(/Hiển thị\s*:?\s*["“]?Tên rút gọn["”]?/gi, '').trim();
+      };
+
+      // Tự động tính độ rộng từng cột dựa trên nội dung thực tế để vừa vặn trên khổ giấy A4 nằm ngang
+      const computeDynamicColWidths = (headers, dataRows, baseWidths, minWidths, maxWidths) => {
+        return headers.map((h, colIdx) => {
+          let maxLineLen = 0;
+          String(h).split(/\r?\n/).forEach(line => {
+            if (line.length > maxLineLen) maxLineLen = line.length;
+          });
+          dataRows.forEach(row => {
+            const val = String(row[colIdx] ?? '');
+            val.split(/\r?\n/).forEach(line => {
+              if (line.length > maxLineLen) maxLineLen = line.length;
+            });
+          });
+          const estimated = Math.ceil(maxLineLen * 1.18) + 3;
+          const minW = minWidths[colIdx] ?? 8;
+          const maxW = maxWidths[colIdx] ?? 26;
+          const baseW = baseWidths[colIdx] ?? 14;
+          return { width: Math.max(minW, Math.min(maxW, Math.max(baseW, estimated))) };
+        });
+      };
+
+      const buildClusterSheet = (sheetName, clusterId, title, rooms, headerBgHex, zebraBgHex) => {
+        const ws = wb.addWorksheet(sheetName);
+        const headers = [
+          'Ngày thi', 'Buổi', 'Ca', 'Môn thi', 'Thời lượng\n(phút)', 'Bắt đầu', 'Kết thúc',
+          ...rooms.flatMap(r => [`Phòng ${r}\nGT1`, `Phòng ${r}\nGT2`]),
+          'Giám thị\nHành lang'
+        ];
+        // Cỡ chữ bảng vừa vặn trên khổ A4 nằm ngang (10pt cho Cụm 2 nhiều cột, 10.5pt cho Cụm 1)
+        const tableFontSize = rooms.length >= 5 ? 10 : 10.5;
+        const headerRowIdx = 7;
+        applyPageSetup(ws, 1, headerRowIdx);
+        styleHeaderBanner(
+          ws,
+          title,
+          `Năm học 2026 – 2027 • Nghỉ giữa ca: ${breakMinutes} phút`,
+          headers.length
+        );
+
+        const headerRow = ws.getRow(headerRowIdx);
+        headers.forEach((h, i) => { headerRow.getCell(i + 1).value = h; });
+        styleTableHeader(headerRow, headerBgHex, tableFontSize);
+
+        const dataStartRow = headerRowIdx + 1;
+        const allMatrixRows = [];
+
+        exams.forEach((ex, idx) => {
+          const r = ws.getRow(dataStartRow + idx);
+          const cData = schedule[ex.id]?.[clusterId] || { rooms: {}, gthl: '' };
+          const values = [
+            formatDateVN(ex.date), ex.session, ex.shift, ex.subject, ex.duration, ex.startTime, ex.endTime,
+            ...rooms.flatMap(room => {
+              const s = cData.rooms[room] || {};
+              return [getTeacherLabel(s.gt1), getTeacherLabel(s.gt2)];
+            }),
+            getTeacherLabel(cData.gthl)
+          ];
+          allMatrixRows.push(values);
+
+          const gvIds = [
+            null, null, null, null, null, null, null,
+            ...rooms.flatMap(room => {
+              const s = cData.rooms[room] || {};
+              return [s.gt1 || null, s.gt2 || null];
+            }),
+            cData.gthl || null
+          ];
+
+          const isEvenRow = idx % 2 === 1;
+          const isLastDataRow = idx === exams.length - 1;
+          let maxCellLines = 1;
+
+          values.forEach((val, i) => {
+            const cell = r.getCell(i + 1);
+            cell.value = val;
+            cell.border = {
+              top: thinBorder.top,
+              left: i === 0 ? { style: 'medium', color: { argb: 'FF1E293B' } } : thinBorder.left,
+              right: i === values.length - 1 ? { style: 'medium', color: { argb: 'FF1E293B' } } : thinBorder.right,
+              bottom: isLastDataRow ? { style: 'medium', color: { argb: 'FF1E293B' } } : thinBorder.bottom
+            };
+            cell.alignment = { horizontal: i < 7 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+            cell.font = {
+              name: VN_FONT,
+              size: tableFontSize,
+              bold: i === 0 || i === 3,
+              color: { argb: 'FF0F172A' }
+            };
+
+            if (isEvenRow && i < 7) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + zebraBgHex } };
+            } else if (i === values.length - 1) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
+            }
+
+            const gvId = gvIds[i];
+            if (autoColorTeachers && gvId) {
+              const pal = getTeacherColorStyle(gvId);
+              if (pal) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + pal.hexBg } };
+                cell.font = { name: VN_FONT, size: tableFontSize, bold: true, color: { argb: 'FF' + pal.hexText } };
+              }
+            }
+
+            if (i >= 7 && String(val).length > 17) {
+              maxCellLines = Math.max(maxCellLines, 2);
+            }
+          });
+          // Chiều cao dòng hợp lý, thoáng mắt khi in A4 ngang
+          r.height = maxCellLines > 1 ? 34 : 28;
+        });
+
+        const lastTableRow = dataStartRow + Math.max(0, exams.length - 1);
+        appendSignatureFooter(ws, lastTableRow, headers.length);
+
+        const baseColW = rooms.length >= 5 ? 18 : 20;
+        const baseWidths = [12.5, 8.5, 7.5, 14, 10.5, 9, 9, ...rooms.flatMap(() => [baseColW, baseColW]), baseColW + 1];
+        const minWidths = [11.5, 7.5, 6.8, 12, 9.5, 8, 8, ...rooms.flatMap(() => [15, 15]), 16];
+        const maxWidths = [14, 10, 9, 18, 12, 10, 10, ...rooms.flatMap(() => [23, 23]), 24];
+        ws.columns = computeDynamicColWidths(headers, allMatrixRows, baseWidths, minWidths, maxWidths);
+      };
+
+      buildClusterSheet('Cum 1 (6C-7B-8B-9B)', 'C1', 'BẢNG PHÂN CÔNG COI THI CỤM 1 (04 PHÒNG)', CLUSTERS.C1.rooms, '1E3A8A', 'F1F5F9');
+      buildClusterSheet('Cum 2 (6A-6B-7A-8A-9A)', 'C2', 'BẢNG PHÂN CÔNG COI THI CỤM 2 (05 PHÒNG)', CLUSTERS.C2.rooms, '3730A3', 'EEF2FF');
+
+      const wsStats = wb.addWorksheet('Thong ke Cong bang GV');
+      const statHeaders = ['TT', 'Họ và tên Giáo viên', 'Tổ chuyên môn', 'Phạm vi', 'Ca phòng', 'Ca HL', 'Tổng ca', 'Tổng phút', 'Chi tiết lịch phân công'];
+      const statHeaderRowIdx = 7;
+      applyPageSetup(wsStats, 1, statHeaderRowIdx);
+      styleHeaderBanner(wsStats, 'BẢNG TỔNG HỢP ĐỊNH MỨC & LỊCH COI THI GIÁO VIÊN', 'Năm học 2026 – 2027 • Trường TH&THCS Chư Đăng Ya', statHeaders.length);
+
+      const sHeaderRow = wsStats.getRow(statHeaderRowIdx);
+      statHeaders.forEach((h, i) => { sHeaderRow.getCell(i + 1).value = h; });
+      styleTableHeader(sHeaderRow, '0F766E', 10.5);
+
+      const statsMap = getTeacherStatsMap(schedule);
+      const statEntries = Object.values(statsMap);
+      const statDataStartRow = statHeaderRowIdx + 1;
+
+      statEntries.forEach((item, idx) => {
+        const t = item.teacher;
+        const detailStr = item.details.map(d => `${formatDateVN(d.date)} ${d.shift} (${d.subject}): ${d.cluster} P.${d.room} [${d.role}]`).join('; ');
+        const row = wsStats.getRow(statDataStartRow + idx);
+        const vals = [idx + 1, getTeacherLabel(t.id), t.dept, t.scope, item.roomShifts, item.hlShifts, item.totalShifts, item.totalMinutes, detailStr];
+        const isEvenRow = idx % 2 === 1;
+        const isLastStatRow = idx === statEntries.length - 1;
+
+        vals.forEach((v, i) => {
+          const cell = row.getCell(i + 1);
+          cell.value = v;
+          cell.border = {
+            top: thinBorder.top,
+            left: i === 0 ? { style: 'medium', color: { argb: 'FF1E293B' } } : thinBorder.left,
+            right: i === vals.length - 1 ? { style: 'medium', color: { argb: 'FF1E293B' } } : thinBorder.right,
+            bottom: isLastStatRow ? { style: 'medium', color: { argb: 'FF1E293B' } } : thinBorder.bottom
+          };
+          cell.font = { name: VN_FONT, size: 10.5, bold: [0, 6, 7].includes(i), color: { argb: 'FF0F172A' } };
+          cell.alignment = { horizontal: [0, 3, 4, 5, 6, 7].includes(i) ? 'center' : 'left', vertical: 'middle', wrapText: true };
+
+          if (isEvenRow) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDFA' } };
+          }
+
+          if (i === 1 && autoColorTeachers) {
+            const pal = getTeacherColorStyle(t.id);
+            if (pal) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + pal.hexBg } };
+              cell.font = { name: VN_FONT, size: 10.5, bold: true, color: { argb: 'FF' + pal.hexText } };
+            }
+          }
+        });
+        const lines = Math.max(1, Math.ceil(detailStr.length / 72));
+        row.height = Math.max(26, lines * 16 + 8);
+      });
+
+      const lastStatRow = statDataStartRow + Math.max(0, statEntries.length - 1);
+      appendSignatureFooter(wsStats, lastStatRow, statHeaders.length);
+
+      wsStats.columns = [
+        { width: 6 }, { width: 24 }, { width: 22 }, { width: 12 }, { width: 10 }, { width: 9 }, { width: 9 }, { width: 11 }, { width: 68 }
+      ];
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Phan_Cong_Coi_Thi_THCS_ChuDangYa_2026_2027.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất Excel (.xlsx) chuẩn font Tiếng Việt, kẻ khung, A4 ngang & chân ký Hiệu trưởng!', 'success');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
